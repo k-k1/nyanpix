@@ -5,7 +5,7 @@
 ## The decision
 
 **Cats are computed from a pose, not drawn one picture at a time.**
-19 motions × 18 coats × 3 fur lengths is 1,026 combinations: over 10,000 pictures at only 10 frames per motion. With sprite images, every new coat would mean redrawing every motion.
+19 motions × 21 coats × 3 fur lengths is 1,197 combinations: over 10,000 pictures at only 10 frames per motion. With sprite images, every new coat would mean redrawing every motion.
 
 ```
 Motion(p) ──> Pose ──> shape (body parts) ──> coat ──> shading, outline, face ──> RGBA

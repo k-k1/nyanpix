@@ -40,27 +40,29 @@ import { encodePng, renderMotion } from 'nyanpix/node';             // 透過 PN
 
 ### インストールせずに使う（HTML に 1 行）
 
-HTML に次の `<script>` を書くだけでも使えます。jsDelivr は、npm で公開されているパッケージをそのまま読み込める無料の配信サービス（CDN）です。
-nyanpix はまだ npm に公開していないため、**この方法は公開後に使えるようになります**。
+HTML に次の `<script>` を加えるだけでいつでも猫を差し込めます。
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.0"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
-URL の `@0.1.0` は使うバージョンです。書いておくと、新しい版が出ても見た目や動きが急に変わりません。
+jsDelivr は、npm で公開されているパッケージをそのまま読み込める無料の配信サービス（CDN）です。バージョンは固定することをお勧めします。新しいバージョンにより意図しない見た目や動作の変更を防げます。
 
-`window.NyanPix` から `drawCat` や `encodeCat` なども呼び出せます。自分の canvas に描くときは `NyanPix.mountCat(canvas, { coat: 'kiji' })` を使います。
-npm でインストールして `<nyan-pix>` を使うときは、`import 'nyanpix/element'` と書きます。
+`window.NyanPix` から `drawCat` や `encodeCat` なども直接呼ぶことができます。自分の canvas に描くときは `NyanPix.mountCat(canvas, { coat: 'kiji' })` を使ってください。
+npm でインストールして `<nyan-pix>` を使うときは、`import 'nyanpix/element'` で指定します。
 
-### README に載せる
+### アニメーション PNG を作る
 
-README ではスクリプトは動きませんが、アニメーション PNG なら動きます。このページの画像は `npm run media` で作っています。1 枚だけ作るときは `node examples/export.ts <柄> <しぐさ>` を使います。
+このリポジトリをダウンロードして `node examples/export.ts <柄> <しぐさ>` を実行すると、`out/` にアニメーション PNG が作れます。
 
 ## 気まま
 
-`auto` を付けると、猫が自分でしぐさを選んで動き続けます（毛づくろい → あくび → ゴロゴロ → ねむる、など）。同じ `seed` なら同じ順番になります。直近 4 回のしぐさは選びません。
-しぐさが切り替わったことは、`onMotionChange(id)` で受け取れます。`<nyan-pix auto>` では `motionchange` イベントです。React や canvas を使わないときは、`AutoCat` と `CatPlayer` を直接使います。
+`auto` を付けると、猫が自分でしぐさを選んで動き続けます（毛づくろい → あくび → ゴロゴロ → ねむる、など）。直近 4 回のしぐさは選びません。
+
+同じ `seed` を指定すると、いつ表示しても同じ模様で、同じ順番に動きます。省略すると 1 になるので、何匹か並べるときは別々の番号か "random" を指定してください。
+
+しぐさが切り替わると、`onMotionChange(id)` イベントで受信できます。`<nyan-pix auto>` では `motionchange` イベントです。React や canvas を使わないときは、`AutoCat` と `CatPlayer` を直接使います。
 
 ## 体つき
 
@@ -88,11 +90,11 @@ HTML では `<nyan-pix eyes="#4aa3e0 #efc736" sakura-ear="right">` と書きま�
 
 ### ランダム指定
 
-パーツの桁をすべて `f` にすると、そこだけ毎回ランダムになります。`ffffffffffffffffffff`（f が 20 個）なら全部ランダムです。
+パーツの桁をすべて `f` にすると、そこだけ毎回ランダムになります。`ffffffffffffffffffff`（f が 20 個）なら全部ランダムになります。
 
 ```
 2 0d 0 09 0001 00 00 20 48 xx
-| |  | |  |    |  |  |  |  └ 検査（ff で検査なし。手で書き換えるときに使う）
+| |  | |  |    |  |  |  |  └ チェックサム（ff を指定するとチェックせずにスルーします）
 | |  | |  |    |  |  |  └ 横のドット数（ff は標準の 72）
 | |  | |  |    |  |  └ 速さ（ff は標準の 1）
 | |  | |  |    |  └ フラグ（ff は目の色・さくら耳・向きがランダム）
@@ -120,12 +122,15 @@ HTML では `<nyan-pix eyes="#4aa3e0 #efc736" sakura-ear="right">` と書きま�
 | 36・32 | 目は 1 ドットになります。しぐさは分かります |
 | 24（下限） | 猫であることと毛色は分かります。細かいしぐさや縞はつぶれます。ハートなどの効果は出ません |
 
-## id 一覧
+## 柄と毛の長さ
 
-| | id |
-|---|---|
-| 柄 | `white` `black` `gray` `cream` `red-tabby` `red-white` `kiji` `kiji-white` `saba` `saba-white` `classic-tabby` `spotted` `tuxedo` `buchi` `calico` `dilute-calico` `tortie` `point` |
-| 毛 | `short` `medium` `long` |
+<table>
+<tr><td align="center"><img src="docs/media/coats/white.png" width="108" alt="白"><br>白<br><code>white</code></td><td align="center"><img src="docs/media/coats/black.png" width="108" alt="黒"><br>黒<br><code>black</code></td><td align="center"><img src="docs/media/coats/blue.png" width="108" alt="ブルー"><br>ブルー<br><code>blue</code></td><td align="center"><img src="docs/media/coats/blue-tabby.png" width="108" alt="ブルータビー"><br>ブルータビー<br><code>blue-tabby</code></td><td align="center"><img src="docs/media/coats/blue-white.png" width="108" alt="ブルー白"><br>ブルー白<br><code>blue-white</code></td><td align="center"><img src="docs/media/coats/cream.png" width="108" alt="クリーム"><br>クリーム<br><code>cream</code></td><td align="center"><img src="docs/media/coats/cream-white.png" width="108" alt="クリーム白"><br>クリーム白<br><code>cream-white</code></td></tr>
+<tr><td align="center"><img src="docs/media/coats/red-tabby.png" width="108" alt="茶トラ"><br>茶トラ<br><code>red-tabby</code></td><td align="center"><img src="docs/media/coats/red-white.png" width="108" alt="茶白"><br>茶白<br><code>red-white</code></td><td align="center"><img src="docs/media/coats/kiji.png" width="108" alt="キジトラ"><br>キジトラ<br><code>kiji</code></td><td align="center"><img src="docs/media/coats/kiji-white.png" width="108" alt="キジ白"><br>キジ白<br><code>kiji-white</code></td><td align="center"><img src="docs/media/coats/saba.png" width="108" alt="サバトラ"><br>サバトラ<br><code>saba</code></td><td align="center"><img src="docs/media/coats/saba-white.png" width="108" alt="サバ白"><br>サバ白<br><code>saba-white</code></td><td align="center"><img src="docs/media/coats/classic-tabby.png" width="108" alt="クラシックタビー"><br>クラシックタビー<br><code>classic-tabby</code></td></tr>
+<tr><td align="center"><img src="docs/media/coats/spotted.png" width="108" alt="スポット"><br>スポット<br><code>spotted</code></td><td align="center"><img src="docs/media/coats/tuxedo.png" width="108" alt="ハチワレ"><br>ハチワレ<br><code>tuxedo</code></td><td align="center"><img src="docs/media/coats/buchi.png" width="108" alt="白黒ブチ"><br>白黒ブチ<br><code>buchi</code></td><td align="center"><img src="docs/media/coats/calico.png" width="108" alt="三毛"><br>三毛<br><code>calico</code></td><td align="center"><img src="docs/media/coats/dilute-calico.png" width="108" alt="パステル三毛"><br>パステル三毛<br><code>dilute-calico</code></td><td align="center"><img src="docs/media/coats/tortie.png" width="108" alt="サビ"><br>サビ<br><code>tortie</code></td><td align="center"><img src="docs/media/coats/point.png" width="108" alt="ポイント"><br>ポイント<br><code>point</code></td></tr>
+</table>
+
+毛の長さ（`fur`）は `short` `medium` `long` の 3 種類です。
 
 しぐさの id は、このページの最初の表にあります。`seed`（0〜65534）を変えると、同じ柄でもぶちや白の入り方が変わります。`randomCat()` は柄・毛・seed をまとめてランダムに選びます。
 

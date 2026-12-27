@@ -40,26 +40,28 @@ It is plain ESM with type definitions, so Vite and other bundlers need no plugin
 
 ### Without installing (one line of HTML)
 
-A single `<script>` tag also works. jsDelivr is a free delivery service (CDN) that serves any package published on npm.
-nyanpix is not on npm yet, so **this will work once it is published**.
+Add this `<script>` to any page and drop in a cat.
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.0"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
-`@0.1.0` in the URL is the version. Keeping it there means a new release will not suddenly change how your cats look or move.
+jsDelivr is a free delivery service (CDN) that serves any package published on npm. Pinning the version is recommended, so that a new release does not change how your cats look or move.
 
 `window.NyanPix` also has `drawCat`, `encodeCat` and the rest. To draw on your own canvas: `NyanPix.mountCat(canvas, { coat: 'kiji' })`.
 To use `<nyan-pix>` from npm: `import 'nyanpix/element'`.
 
-### In a README
+### Making animated PNGs
 
-A README cannot run scripts, but it can show an animated PNG. The pictures on this page come from `npm run media`; `node examples/export.ts <coat> <motion>` makes a single one.
+Clone this repository and run `node examples/export.ts <coat> <motion>` to make an animated PNG in `out/`.
 
 ## Auto mode
 
-With `auto` the cat picks its own motions and moves smoothly between them (groom → yawn → purr → sleep, and so on). The same `seed` gives the same order. It never picks any of its last 4 motions.
+With `auto` the cat picks its own motions and moves smoothly between them (groom → yawn → purr → sleep, and so on). It never picks any of its last 4 motions.
+
+With the same `seed`, a cat always has the same markings and does things in the same order. The default is 1, so give several cats different seeds, or `"random"`.
+
 Listen with `onMotionChange(id)`, or the `motionchange` event on `<nyan-pix auto>`. Without React or a canvas, use `AutoCat` and `CatPlayer` directly.
 
 ## Body
@@ -93,7 +95,7 @@ Fill a part with `f` and it is random every time. `ffffffffffffffffffff` (twenty
 
 ```
 2 0d 0 09 0001 00 00 20 48 xx
-| |  | |  |    |  |  |  |  └ check (ff skips it, for codes edited by hand)
+| |  | |  |    |  |  |  |  └ checksum (ff skips the check)
 | |  | |  |    |  |  |  └ width in dots (ff = the normal 72)
 | |  | |  |    |  |  └ speed (ff = the normal 1)
 | |  | |  |    |  └ flags (ff = random eyes, sakura ear and direction)
@@ -121,12 +123,15 @@ For a smaller picture with the same dots, lower `scale`: `scale={1}` is 72×56 p
 | 36, 32 | Eyes are one dot. Motions still read |
 | 24 (minimum) | A cat of a recognisable colour. Fine motion and stripes are lost, and effects such as hearts are off |
 
-## Ids
+## Coats and fur length
 
-| | id |
-|---|---|
-| Coats | `white` `black` `gray` `cream` `red-tabby` `red-white` `kiji` (brown mackerel tabby) `kiji-white` `saba` (silver mackerel tabby) `saba-white` `classic-tabby` `spotted` `tuxedo` `buchi` (cow cat: white with black patches) `calico` `dilute-calico` `tortie` `point` |
-| Fur | `short` `medium` `long` |
+<table>
+<tr><td align="center"><img src="docs/media/coats/white.png" width="108" alt="White"><br>White<br><code>white</code></td><td align="center"><img src="docs/media/coats/black.png" width="108" alt="Black"><br>Black<br><code>black</code></td><td align="center"><img src="docs/media/coats/blue.png" width="108" alt="Blue"><br>Blue<br><code>blue</code></td><td align="center"><img src="docs/media/coats/blue-tabby.png" width="108" alt="Blue tabby"><br>Blue tabby<br><code>blue-tabby</code></td><td align="center"><img src="docs/media/coats/blue-white.png" width="108" alt="Blue &amp; white"><br>Blue &amp; white<br><code>blue-white</code></td><td align="center"><img src="docs/media/coats/cream.png" width="108" alt="Cream"><br>Cream<br><code>cream</code></td><td align="center"><img src="docs/media/coats/cream-white.png" width="108" alt="Cream &amp; white"><br>Cream &amp; white<br><code>cream-white</code></td></tr>
+<tr><td align="center"><img src="docs/media/coats/red-tabby.png" width="108" alt="Orange tabby"><br>Orange tabby<br><code>red-tabby</code></td><td align="center"><img src="docs/media/coats/red-white.png" width="108" alt="Orange &amp; white"><br>Orange &amp; white<br><code>red-white</code></td><td align="center"><img src="docs/media/coats/kiji.png" width="108" alt="Brown mackerel tabby"><br>Brown mackerel tabby<br><code>kiji</code></td><td align="center"><img src="docs/media/coats/kiji-white.png" width="108" alt="Brown tabby &amp; white"><br>Brown tabby &amp; white<br><code>kiji-white</code></td><td align="center"><img src="docs/media/coats/saba.png" width="108" alt="Silver mackerel tabby"><br>Silver mackerel tabby<br><code>saba</code></td><td align="center"><img src="docs/media/coats/saba-white.png" width="108" alt="Silver tabby &amp; white"><br>Silver tabby &amp; white<br><code>saba-white</code></td><td align="center"><img src="docs/media/coats/classic-tabby.png" width="108" alt="Classic tabby"><br>Classic tabby<br><code>classic-tabby</code></td></tr>
+<tr><td align="center"><img src="docs/media/coats/spotted.png" width="108" alt="Spotted (Bengal)"><br>Spotted (Bengal)<br><code>spotted</code></td><td align="center"><img src="docs/media/coats/tuxedo.png" width="108" alt="Tuxedo"><br>Tuxedo<br><code>tuxedo</code></td><td align="center"><img src="docs/media/coats/buchi.png" width="108" alt="Cow cat"><br>Cow cat<br><code>buchi</code></td><td align="center"><img src="docs/media/coats/calico.png" width="108" alt="Calico"><br>Calico<br><code>calico</code></td><td align="center"><img src="docs/media/coats/dilute-calico.png" width="108" alt="Dilute calico"><br>Dilute calico<br><code>dilute-calico</code></td><td align="center"><img src="docs/media/coats/tortie.png" width="108" alt="Tortoiseshell"><br>Tortoiseshell<br><code>tortie</code></td><td align="center"><img src="docs/media/coats/point.png" width="108" alt="Seal point"><br>Seal point<br><code>point</code></td></tr>
+</table>
+
+Fur length (`fur`) is `short`, `medium` or `long`.
 
 The motions are in the table at the top. Changing `seed` (0 to 65534) moves the patches and white areas of the same coat. `randomCat()` picks a coat, fur length and seed together.
 

@@ -11,8 +11,9 @@ import type { FurId } from './shape.ts';
  * remove an entry. If drawing changes so much that old codes would show a different cat, bump VERSION.
  */
 export const COAT_CODES = [
-  'white', 'black', 'gray', 'cream', 'red-tabby', 'red-white', 'kiji', 'kiji-white', 'saba', 'saba-white',
+  'white', 'black', 'blue', 'cream', 'red-tabby', 'red-white', 'kiji', 'kiji-white', 'saba', 'saba-white',
   'classic-tabby', 'spotted', 'tuxedo', 'calico', 'dilute-calico', 'tortie', 'point', 'buchi',
+  'blue-tabby', 'blue-white', 'cream-white',
 ] as const satisfies readonly CoatId[];
 export const MOTION_CODES = [
   'sit', 'stand', 'walk', 'run', 'yawn', 'groom', 'stretch', 'hiss', 'threaten', 'yanno-step', 'nuzzle', 'purr', 'knead', 'sleep',

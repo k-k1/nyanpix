@@ -4,6 +4,7 @@ export const defineCoat = <const T extends Coat>(coat: T): T => coat;
 
 const BROWN = { base: '#a98058', dark: '#4e3629', cream: '#e6cda6', white: '#fbf7f0' };
 const SILVER = { base: '#a9b0ba', dark: '#4c5462', cream: '#e2e6ea', white: '#fafafa' };
+const BLUE = { base: '#97a2b6', dark: '#5c6883', cream: '#e3dfdc', white: '#fafafa' };
 const RED = { base: '#e9a052', dark: '#c26a2a', cream: '#fbe0b4', white: '#fffaf1' };
 const muzzle: Layer = { type: 'muzzle', color: 'cream' };
 const stripes = (pattern: 'mackerel' | 'classic' | 'spotted' | 'ticked' = 'mackerel'): Layer =>
@@ -17,8 +18,11 @@ const white = (amount: Amount): Layer => ({ type: 'white', color: 'white', amoun
 const list = [
   defineCoat({ id: 'white', label: { ja: '白', en: 'White' }, palette: { base: '#f7f3ee' }, layers: [], eyes: '#5aa9d6' }),
   defineCoat({ id: 'black', label: { ja: '黒', en: 'Black' }, palette: { base: '#35323f' }, layers: [], eyes: '#f0c23c', nose: '#6b5560', outline: '#14121b' }),
-  defineCoat({ id: 'gray', label: { ja: 'グレー', en: 'Blue / gray' }, palette: { base: '#8790a0' }, layers: [], eyes: '#e2a63a', nose: '#6b6675' }),
+  defineCoat({ id: 'blue', label: { ja: 'ブルー', en: 'Blue' }, palette: { base: '#7f8ba1' }, layers: [], eyes: '#e2a63a', nose: '#646478' }),
+  defineCoat({ id: 'blue-tabby', label: { ja: 'ブルータビー', en: 'Blue tabby' }, palette: BLUE, layers: [stripes(), muzzle], eyes: '#c9a83c' }),
+  defineCoat({ id: 'blue-white', label: { ja: 'ブルー白', en: 'Blue & white' }, palette: { base: '#7f8ba1', white: '#fafafa' }, layers: [white([0.4, 0.62])], eyes: '#e2a63a' }),
   defineCoat({ id: 'cream', label: { ja: 'クリーム', en: 'Cream' }, palette: { base: '#f4d9b0', dark: '#e3b983', cream: '#fdf1dc' }, layers: [stripes('ticked'), muzzle], eyes: '#c98b34' }),
+  defineCoat({ id: 'cream-white', label: { ja: 'クリーム白', en: 'Cream & white' }, palette: { base: '#f0cf9f', dark: '#dcae76', white: '#fffcf6' }, layers: [stripes('ticked'), white([0.4, 0.62])], eyes: '#c98b34' }),
   defineCoat({ id: 'red-tabby', label: { ja: '茶トラ', en: 'Orange tabby' }, palette: RED, layers: [stripes(), muzzle], eyes: '#7fae3f' }),
   defineCoat({ id: 'red-white', label: { ja: '茶白', en: 'Orange & white' }, palette: RED, layers: [stripes(), white([0.4, 0.62])], eyes: '#d39a2d' }),
   defineCoat({ id: 'kiji', label: { ja: 'キジトラ', en: 'Brown mackerel tabby' }, palette: BROWN, layers: [stripes(), muzzle], eyes: '#a8bf45' }),
