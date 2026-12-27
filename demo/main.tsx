@@ -82,6 +82,14 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
     } catch { setNote(badCode()); }
   };
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => setNote(t('Copied', 'コピーしました')), () => setNote(t(`Could not copy. Here it is: ${text}`, `コピーできませんでした。こちらを選択してコピーしてください: ${text}`)));
+  const name = t(`${COATS.get(s.coat)!.label.en}, ${FUR_LABEL[s.fur].en.toLowerCase()} fur: ${MOTIONS.get(showing)!.label.en}`, `${COATS.get(s.coat)!.label.ja}・${FUR_LABEL[s.fur].ja}「${MOTIONS.get(showing)!.label.ja}」`);
+  // once the top of the window reaches the cat, the same canvas moves to a small window at the top right
+  const slot = useRef<HTMLDivElement>(null), [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([e]) => setPinned(e!.intersectionRatio < 0.8 && e!.boundingClientRect.top < 0), { threshold: 0.8 });
+    seen.observe(slot.current!);
+    return () => seen.disconnect();
+  }, []);
   const motions = [...MOTIONS.values()], coats = [...COATS.values()];
   const code = `// React\n<NyanPix code="${id}" />\n\n<!-- HTML -->\n<nyan-pix code="${id}"></nyan-pix>`;
   return (
@@ -89,8 +97,10 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
       <div className="stage"><div className="wrap">
         <header><h1>{title}</h1>
           <nav>{(['en', 'ja'] as const).map((l) => <button key={l} lang={l} aria-pressed={l === lang} onClick={() => speak(l)}>{l === 'ja' ? '日本語' : 'English'}</button>)}<a href={REPO}>GitHub</a></nav>
-          <p className="name">{t(`${COATS.get(s.coat)!.label.en}, ${FUR_LABEL[s.fur].en.toLowerCase()} fur: ${MOTIONS.get(showing)!.label.en}`, `${COATS.get(s.coat)!.label.ja}・${FUR_LABEL[s.fur].ja}「${MOTIONS.get(showing)!.label.ja}」`)}</p></header>
-        <div className={zoom ? 'room' : 'room full'}><NyanPix {...cat} onMotionChange={setDoing} scale={zoom || 648 / s.width} /></div>
+          <p className="name">{name}</p></header>
+        <div className="slot" ref={slot}>
+          <div className={`room${zoom ? '' : ' full'}${pinned ? ' pinned' : ''}`}><NyanPix {...cat} onMotionChange={setDoing} scale={zoom || 648 / s.width} /></div>
+        </div>
       </div></div>
       <div className="panel"><div className="wrap">
         <div className="row"><span>{t('Cat', 'ねこ')}</span><div className="chips">
