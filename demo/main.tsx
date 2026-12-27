@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { COATS, EYE_COLORS, FURS, MOTIONS, decodeCat, encodeCat, randomCat, type Body, type CatSettings, type CoatId, type FurId, type MotionId } from '../src/index.ts';
 import { NyanPix } from '../src/react/NyanPix.tsx';
@@ -8,7 +8,7 @@ interface Hot { data?: Partial<State>; ready?(fn: (d: Partial<State>) => void): 
 const hot = (globalThis as { claude?: { hot?: Hot } }).claude?.hot;
 type Lang = 'en' | 'ja';
 type Text = { en: string; ja: string };
-const REPO = 'https://github.com/k-k1/nyanpix', LANG_KEY = 'nyanpix-lang';
+const REPO = 'https://github.com/k-k1/nyanpix', SITE = 'https://k-k1.github.io/nyanpix/', LANG_KEY = 'nyanpix-lang';
 const firstLang = (): Lang => {
   const asked = new URLSearchParams(location.search).get('lang');
   let kept: string | null = null;
@@ -31,9 +31,20 @@ const PARTS = {
   body: { ja: '体つき', en: 'Body' }, eyes: { ja: '目の色', en: 'Eyes' }, sakuraEar: { ja: 'さくら耳', en: 'Sakura ear' },
 };
 type Part = keyof typeof PARTS;
+/** Change one query parameter in the address bar, without a history entry. */
+const setParam = (name: string, value: string) => {
+  const url = new URL(location.href);
+  url.searchParams.set(name, value);
+  try { history.replaceState(history.state, '', url); } catch { /* not allowed in some embeds */ }
+};
+/** Throws on a bad code. Random parts are settled here. */
+const fromCode = (code: string): Partial<State> => {
+  const { eyes, sakuraEar, outline: _, effects: __, ...rest } = decodeCat(code);
+  return { ...rest, ear: sakuraEar, ...(typeof eyes === 'object' ? { eyes: eyes.left, rightEye: eyes.right } : { eyes, rightEye: undefined }) };
+};
 const wild = (parts: Part[]): Partial<CatSettings> => Object.fromEntries(parts.flatMap((p) => (p === 'body' ? ['tail', 'ears', 'age'] : [p])).map((k) => [k, 'random']));
 
-function App({ saved }: { saved: Partial<State> }) {
+function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
   const [s, set] = useState<State>({ coat: 'calico', fur: 'short', motion: 'sit', auto: true, seed: 1, speed: 1, flip: false, width: 72, tail: 'long', ears: 'upright', age: 'adult', ...saved });
   const patch = (p: Partial<State>) => set((old) => ({ ...old, ...p }));
   useEffect(() => hot?.snapshot?.(() => s), [s]);
@@ -44,9 +55,7 @@ function App({ saved }: { saved: Partial<State> }) {
     setLang(next); setNote('');
     try { localStorage.setItem(LANG_KEY, next); } catch { /* storage may be blocked */ }
     // ?lang= wins on load, so it has to follow the choice
-    const url = new URL(location.href);
-    url.searchParams.set('lang', next);
-    try { history.replaceState(history.state, '', url); } catch { /* not allowed in some embeds */ }
+    setParam('lang', next);
   };
   const [zoom, setZoom] = useState(0); // CSS px per dot; 0 fills the stage
   const finest = 1 / (globalThis.devicePixelRatio || 1);
@@ -57,15 +66,22 @@ function App({ saved }: { saved: Partial<State> }) {
   const [open, setOpen] = useState<Part[]>([]);
   const every = open.length === Object.keys(PARTS).length;
   const id = every ? 'f'.repeat(20) : encodeCat({ ...cat, ...wild(open) });
-  const [typed, setTyped] = useState(''), [note, setNote] = useState('');
+  const badCode = () => t('That code does not work. Check it for typing mistakes', 'コードが正しくありません。打ち間違いがないか確かめてください');
+  const [typed, setTyped] = useState(''), [note, setNote] = useState(() => (badLink ? badCode() : ''));
+  // the address bar follows the cat, once it is not the one the page opened with
+  const inUrl = useRef(id);
+  useEffect(() => {
+    if (id === inUrl.current) return;
+    const timer = setTimeout(() => { inUrl.current = id; setParam('cat', id); }, 300); // browsers limit how often this may be called
+    return () => clearTimeout(timer);
+  }, [id]);
   const restore = (from: string) => {
     try {
-      const { coat, fur, motion, seed, speed, flip, width, eyes, sakuraEar, auto, tail, ears, age } = decodeCat(from);
-      const pair = typeof eyes === 'object' ? { eyes: eyes.left, rightEye: eyes.right } : { eyes, rightEye: undefined };
-      patch({ coat, fur, motion, seed, speed, flip, width, auto, tail, ears, age, ear: sakuraEar, ...pair }); setDoing(motion); setNote(t('Here is your cat', 'この子を呼び出しました'));
-    } catch { setNote(t('That code does not work. Check it for typing mistakes', 'コードが正しくありません。打ち間違いがないか確かめてください')); }
+      const found = fromCode(from);
+      patch(found); setDoing(found.motion!); setNote(t('Here is your cat', 'この子を呼び出しました'));
+    } catch { setNote(badCode()); }
   };
-  const copy = () => navigator.clipboard.writeText(id).then(() => setNote(t('Copied', 'コピーしました')), () => setNote(t('Could not copy. Select the code and copy it yourself', 'コピーできませんでした。コードを選択してコピーしてください')));
+  const copy = (text: string) => navigator.clipboard.writeText(text).then(() => setNote(t('Copied', 'コピーしました')), () => setNote(t(`Could not copy. Here it is: ${text}`, `コピーできませんでした。こちらを選択してコピーしてください: ${text}`)));
   const motions = [...MOTIONS.values()], coats = [...COATS.values()];
   const code = `// React\n<NyanPix code="${id}" />\n\n<!-- HTML -->\n<nyan-pix code="${id}"></nyan-pix>`;
   return (
@@ -102,7 +118,7 @@ function App({ saved }: { saved: Partial<State> }) {
           {[1, 2, 3, 4].map((z) => <button key={z} aria-pressed={zoom === z} onClick={() => setZoom(z)}>{t(`${z}×`, `${z}倍`)}</button>)}
           <button aria-pressed={!zoom} onClick={() => setZoom(0)}>{t('Fill', 'いっぱい')}</button></div></div>
         <div className="row"><span>{t('Code', 'コード')}</span><div>
-          <div className="chips"><output className="code">{id}</output><button onClick={copy}>{t('Copy', 'コピー')}</button></div>
+          <div className="chips"><output className="code">{id}</output><button onClick={() => copy(id)}>{t('Copy', 'コピー')}</button><button onClick={() => copy(`${SITE}?cat=${id}`)}>{t('Copy a link to this cat', 'この子のリンクをコピー')}</button></div>
           <p className="hint">{t('Pick the parts to leave to chance. Their digits in the code become f', 'ランダムにするところを選ぶと、コードのその桁が f になります')}</p>
           <div className="chips">{(Object.keys(PARTS) as Part[]).map((p) => <button key={p} aria-pressed={open.includes(p)} onClick={() => setOpen(open.includes(p) ? open.filter((x) => x !== p) : [...open, p])}>{PARTS[p][lang]}</button>)}
             <button aria-pressed={every} onClick={() => setOpen(every ? [] : Object.keys(PARTS) as Part[])}>{t('Everything', 'ぜんぶ')}</button>
@@ -120,5 +136,10 @@ function App({ saved }: { saved: Partial<State> }) {
   );
 }
 
-const start = (saved: Partial<State>) => createRoot(document.getElementById('root')!).render(<App saved={saved} />);
+const start = (saved: Partial<State>) => {
+  const code = new URLSearchParams(location.search).get('cat');
+  let linked: Partial<State> = {}, badLink = false;
+  if (code) try { linked = fromCode(code); } catch { badLink = true; }
+  createRoot(document.getElementById('root')!).render(<App saved={{ ...saved, ...linked }} badLink={badLink} />);
+};
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
