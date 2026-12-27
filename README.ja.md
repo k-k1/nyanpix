@@ -45,7 +45,7 @@ import { encodePng, renderMotion } from 'nyanpix/node';             // 透過 PN
 HTML に次の `<script>` を加えるだけでいつでも猫を差し込めます。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.1"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 

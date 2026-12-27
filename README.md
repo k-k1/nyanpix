@@ -45,7 +45,7 @@ It is plain ESM with type definitions, so Vite and other bundlers need no plugin
 Add this `<script>` to any page and drop in a cat.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.1"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
