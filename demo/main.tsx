@@ -13,7 +13,7 @@ const firstLang = (): Lang => {
   const asked = new URLSearchParams(location.search).get('lang');
   let kept: string | null = null;
   try { kept = localStorage.getItem(LANG_KEY); } catch { /* storage may be blocked */ }
-  return (asked ?? kept ?? navigator.language).startsWith('ja') ? 'ja' : 'en';
+  return (asked ?? kept) === 'ja' ? 'ja' : 'en'; // English unless asked, whatever the browser speaks
 };
 const FUR_LABEL: Record<FurId, Text> = { short: { ja: '短毛', en: 'Short' }, medium: { ja: '中毛', en: 'Medium' }, long: { ja: '長毛', en: 'Long' } };
 
