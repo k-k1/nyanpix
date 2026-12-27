@@ -38,14 +38,17 @@ import { encodePng, renderMotion } from 'nyanpix/node';             // transpare
 
 It is plain ESM with type definitions, so Vite and other bundlers need no plugin or configuration. React 18 or later.
 
-### CDN (one line of HTML)
+### Without installing (one line of HTML)
 
-Once the package is on npm, jsDelivr and unpkg serve it. Pin the version.
+A single `<script>` tag also works. jsDelivr is a free delivery service (CDN) that serves any package published on npm.
+nyanpix is not on npm yet, so **this will work once it is published**.
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.0"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
+
+`@0.1.0` in the URL is the version. Keeping it there means a new release will not suddenly change how your cats look or move.
 
 `window.NyanPix` also has `drawCat`, `encodeCat` and the rest. To draw on your own canvas: `NyanPix.mountCat(canvas, { coat: 'kiji' })`.
 To use `<nyan-pix>` from npm: `import 'nyanpix/element'`.

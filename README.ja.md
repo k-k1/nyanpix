@@ -4,8 +4,8 @@
 
 ![こねる、首をかく、やんのかステップ、ケケケケ、飛びかかる 5 匹のドット絵猫](docs/media/hero.png)
 
-ドット絵の猫を、しぐさ × 柄 × 毛の長さの組み合わせで動かすライブラリ。画像ファイルは使わず、毎フレーム計算で描く。
-コアは依存なしの TypeScript で、React・canvas・ターミナル・PNG のどれにも出せる。
+ドット絵の猫を、しぐさ × 柄 × 毛の長さの組み合わせで動かすライブラリです。画像ファイルは使わず、毎フレーム計算で描写します。
+コアは依存なしの TypeScript で、React・canvas・ターミナル・PNG のどれでも使えます。
 
 <table>
 <tr><td align="center"><img src="docs/media/sit.png" width="144" alt="おすわり"><br>おすわり<br><code>sit</code></td><td align="center"><img src="docs/media/walk.png" width="144" alt="歩く"><br>歩く<br><code>walk</code></td><td align="center"><img src="docs/media/stand.png" width="144" alt="立つ"><br>立つ<br><code>stand</code></td><td align="center"><img src="docs/media/run.png" width="144" alt="走る"><br>走る<br><code>run</code></td><td align="center"><img src="docs/media/yawn.png" width="144" alt="あくび"><br>あくび<br><code>yawn</code></td></tr>
@@ -36,35 +36,38 @@ import { drawCat, encodeCat, decodeCat, randomCat } from 'nyanpix'; // drawCat �
 import { encodePng, renderMotion } from 'nyanpix/node';             // 透過 PNG / アニメーション PNG
 ```
 
-型定義つきの素の ESM なので、Vite などのバンドラで設定もプラグインも要らない。React は 18 以上。
+型定義つきの素の ESM なので、Vite などのバンドラで設定もプラグインも不要です。React は 18 以上なら動きます。
 
-### CDN（HTML に 1 行）
+### インストールせずに使う（HTML に 1 行）
 
-npm に公開すると jsDelivr と unpkg から自動で配信される。バージョンは固定して使う。
+HTML に次の `<script>` を書くだけでも使えます。jsDelivr は、npm で公開されているパッケージをそのまま読み込める無料の配信サービス（CDN）です。
+nyanpix はまだ npm に公開していないため、**この方法は公開後に使えるようになります**。
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/nyanpix@0.1.0"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
-`window.NyanPix` から `drawCat` や `encodeCat` なども呼べる。自分の canvas に描くなら `NyanPix.mountCat(canvas, { coat: 'kiji' })`。
-npm で入れて `<nyan-pix>` を使うときは `import 'nyanpix/element'`。
+URL の `@0.1.0` は使うバージョンです。書いておくと、新しい版が出ても見た目や動きが急に変わりません。
+
+`window.NyanPix` から `drawCat` や `encodeCat` なども呼び出せます。自分の canvas に描くときは `NyanPix.mountCat(canvas, { coat: 'kiji' })` を使います。
+npm でインストールして `<nyan-pix>` を使うときは、`import 'nyanpix/element'` と書きます。
 
 ### README に載せる
 
-README ではスクリプトが動かないが、アニメーション PNG は動く。このページの画像は `npm run media` で作る。1 枚だけなら `node examples/export.ts <柄> <しぐさ>`。
+README ではスクリプトは動きませんが、アニメーション PNG なら動きます。このページの画像は `npm run media` で作っています。1 枚だけ作るときは `node examples/export.ts <柄> <しぐさ>` を使います。
 
 ## 気まま
 
-`auto` を付けると、猫がしぐさを自分で選んで続ける（毛づくろい → あくび → ゴロゴロ → ねむる、など）。同じ `seed` なら同じ順番になる。直近 4 回にやったしぐさは選ばない。
-切り替わりは `onMotionChange(id)`、`<nyan-pix auto>` では `motionchange` イベントで受け取れる。React や canvas を使わないなら `AutoCat` と `CatPlayer` を直接使う。
+`auto` を付けると、猫が自分でしぐさを選んで動き続けます（毛づくろい → あくび → ゴロゴロ → ねむる、など）。同じ `seed` なら同じ順番になります。直近 4 回のしぐさは選びません。
+しぐさが切り替わったことは、`onMotionChange(id)` で受け取れます。`<nyan-pix auto>` では `motionchange` イベントです。React や canvas を使わないときは、`AutoCat` と `CatPlayer` を直接使います。
 
 ## 体つき
 
 | | 値 |
 |---|---|
 | `tail` | `long` `short` `bob`（まるい） `kinked`（かぎしっぽ） |
-| `ears` | `upright` `folded`（折れ耳。さくら耳は見えない） |
+| `ears` | `upright` `folded`（折れ耳。さくら耳は見えません） |
 | `age` | `adult` `kitten` |
 
 ## 目と耳
@@ -75,17 +78,17 @@ README ではスクリプトが動かないが、アニメーション PNG は�
 <NyanPix coat="kiji" sakuraEar="right" />                              // さくら耳
 ```
 
-HTML では `<nyan-pix eyes="#4aa3e0 #efc736" sakura-ear="right">`（目は左・右の順）。左右は猫から見た向きで、`flip` しても入れ替わらない。
-自然な目の色は `EYE_COLORS`（`blue` `aqua` `green` `yellow` `amber` `copper`）にある。
+HTML では `<nyan-pix eyes="#4aa3e0 #efc736" sakura-ear="right">` と書きます（目は左・右の順）。左右は猫から見た向きで、`flip` で反転しても入れ替わりません。
+猫らしい自然な目の色は `EYE_COLORS`（`blue` `aqua` `green` `yellow` `amber` `copper`）に用意しています。
 
 ## コード
 
-`encodeCat` は柄・毛・しぐさ・気まま・体つき・seed・さくら耳・向き・速さ・ドット数を 20 桁の 16 進数にする（目や輪郭の色を変えると最大 38 桁）。
-`decodeCat` で元に戻る。打ち間違いは検査用の 2 桁で弾く。自作の柄やしぐさはコードにできない。
+`encodeCat` を使うと、猫の設定（柄・毛・しぐさ・気まま・体つき・seed・さくら耳・向き・速さ・ドット数）を 20 桁の 16 進数にできます。目や輪郭の色を変えると最大 38 桁になります。
+`decodeCat` で元の設定に戻せます。最後の 2 桁は打ち間違いを見つけるためのものです。自作の柄やしぐさはコードにできません。
 
 ### ランダム指定
 
-パーツの桁をぜんぶ `f` にすると、そこだけ毎回ランダムになる。`ffffffffffffffffffff`（f が 20 個）なら全部ランダム。
+パーツの桁をすべて `f` にすると、そこだけ毎回ランダムになります。`ffffffffffffffffffff`（f が 20 個）なら全部ランダムです。
 
 ```
 2 0d 0 09 0001 00 00 20 48 xx
@@ -101,21 +104,21 @@ HTML では `<nyan-pix eyes="#4aa3e0 #efc736" sakura-ear="right">`（目は左�
 └ 版（f は今の版と同じ）
 ```
 
-例: `20dfffffffffffffffff` は「三毛、あとは全部おまかせ」。
-値でも指定できる: `<NyanPix coat="calico" seed="random" fur="random" />`、`encodeCat({ coat: 'calico', seed: 'random' })`。
-画面に出ている間は同じ猫のまま。出てきた子を固定のコードで残すには、`rollCat(parseCat(code))` で決めてから `encodeCat` する。`<nyan-pix>` なら `element.currentCode`。
+例: `20dfffffffffffffffff` は「三毛で、あとは全部おまかせ」という意味です。
+コードを使わず、値でも指定できます: `<NyanPix coat="calico" seed="random" fur="random" />`、`encodeCat({ coat: 'calico', seed: 'random' })`。
+画面に出ている間は同じ猫のままです。気に入った子を残したいときは、`rollCat(parseCat(code))` で猫を決めてから `encodeCat` に渡すと、その子のコードが手に入ります。`<nyan-pix>` では `element.currentCode` で読み取れます。
 
 ## 大きさ
 
-`width` で横 24〜72 ドットを選べる（縦は横の 7/9）。縮小ではなく、その大きさで描き直す。`scale` は 1 ドットを画面の何 px で表示するか（標準 4）。
-ドットの数はそのままで表示だけ小さくするなら `scale` を下げる。`scale={1}` で 72×56px。高精細な画面では `scale={1 / devicePixelRatio}` まで下げても 1 ドットが画面の 1 画素に対応し、くずれない。
+`width` で横 24〜72 ドットを選べます（縦は横の 7/9）。縮小するのではなく、その大きさで描き直します。`scale` は、1 ドットを画面の何 px で表示するかの指定です（標準は 4）。
+ドットの数はそのままで表示だけ小さくしたいときは、`scale` を下げます。`scale={1}` で 72×56px です。高精細な画面では、`scale={1 / devicePixelRatio}` まで下げてもくっきり表示されます。
 
 | 横 | 見え方 |
 |---|---|
-| 72（標準） | 全部入り |
-| 48 | 柄もしぐさも十分に読める。「シャー」などの文字は出ない |
-| 36・32 | 目は 1 ドット。しぐさは読める |
-| 24（下限） | 猫と毛色は分かる。細かいしぐさと縞は潰れる。ハートなどの効果は出ない |
+| 72（標準） | すべて表示されます |
+| 48 | 柄もしぐさもよく分かります。「シャー」などの文字は出ません |
+| 36・32 | 目は 1 ドットになります。しぐさは分かります |
+| 24（下限） | 猫であることと毛色は分かります。細かいしぐさや縞はつぶれます。ハートなどの効果は出ません |
 
 ## id 一覧
 
@@ -124,7 +127,7 @@ HTML では `<nyan-pix eyes="#4aa3e0 #efc736" sakura-ear="right">`（目は左�
 | 柄 | `white` `black` `gray` `cream` `red-tabby` `red-white` `kiji` `kiji-white` `saba` `saba-white` `classic-tabby` `spotted` `tuxedo` `buchi` `calico` `dilute-calico` `tortie` `point` |
 | 毛 | `short` `medium` `long` |
 
-しぐさの id は上の表のとおり。`seed`（0〜65534）を変えると、同じ柄でもぶちや白の入り方が変わる。`randomCat()` は柄・毛・seed をまとめて選ぶ。
+しぐさの id は、このページの最初の表にあります。`seed`（0〜65534）を変えると、同じ柄でもぶちや白の入り方が変わります。`randomCat()` は柄・毛・seed をまとめてランダムに選びます。
 
 ## 開発
 
@@ -138,7 +141,7 @@ node examples/export.ts kiji walk      # アニメーション PNG とスプラ�
 node examples/bench.ts                 # 1 フレームの CPU 時間
 ```
 
-設計と、しぐさ・柄の増やし方は [docs/design.ja.md](docs/design.ja.md)。
+設計と、しぐさ・柄の増やし方は [docs/design.ja.md](docs/design.ja.md) にまとめています。
 
 ## ライセンス
 
