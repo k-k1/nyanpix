@@ -420,3 +420,10 @@ test('NyanPixElement handles whitespace-only eyes, invalid numeric attrs, and em
     globalThis.cancelAnimationFrame = origCaf;
   }
 });
+
+test('the spoken name says "cat" once', async () => {
+  const { describe } = await import('../src/dom/mount.ts');
+  assert.equal(describe({ coat: 'buchi', motion: 'knead' }).label, 'Cow cat: Make biscuits');
+  assert.equal(describe({ coat: 'calico', motion: 'sit' }).label, 'Calico cat: Sit');
+  assert.equal(describe({ code: 'f'.repeat(20) }).label, 'Cat');
+});

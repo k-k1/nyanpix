@@ -141,7 +141,7 @@ const list = [
     },
   }),
   defineMotion({
-    id: 'threaten', label: { ja: '威嚇', en: 'Threaten' }, duration: 2400,
+    id: 'threaten', label: { ja: '威嚇', en: 'Halloween cat' }, duration: 2400,
     pose: (p) => ({
       ...ARCHED, x: wave(p, 24) * 0.35, arch: 7.5 + wave(p) * 0.7, tailC: -45 + wave(p, 2) * 14,
       mouth: 0.45 + wave(p, 2) * 0.12, headY: -5 + wave(p) * 0.6,
@@ -149,7 +149,7 @@ const list = [
     }),
   }),
   defineMotion({
-    id: 'yanno-step', label: { ja: 'やんのかステップ', en: 'Sideways hop' }, duration: 1900, next: 'threaten',
+    id: 'yanno-step', label: { ja: 'やんのかステップ', en: 'Crab walk' }, duration: 1900, next: 'threaten',
     // four stiff-legged sideways hops: two out, two back
     pose: (p) => {
       const t = wrap(p), hop = wrap(t * 4), air = hop < 0.6 ? Math.sin((hop / 0.6) * Math.PI) : 0;
@@ -181,7 +181,7 @@ const list = [
     }),
   }),
   defineMotion({
-    id: 'knead', label: { ja: 'ふみふみ', en: 'Knead' }, duration: 1700,
+    id: 'knead', label: { ja: 'ふみふみ', en: 'Make biscuits' }, duration: 1700,
     // like working dough: lean in and push one paw away along the ground, then drag it back while the other pushes
     pose: (p) => {
       const push = wave(p), lean = push * push; // +1 = near paw fully pushed out, -1 = far paw
@@ -246,7 +246,7 @@ const list = [
     },
   }),
   defineMotion({
-    id: 'hunt', label: { ja: 'お尻フリフリ', en: 'Wiggle' }, duration: 2400, next: 'pounce',
+    id: 'hunt', label: { ja: 'お尻フリフリ', en: 'Butt wiggle' }, duration: 2400, next: 'pounce',
     // locked on: dead still, then the rump starts to shimmy, faster and wider
     pose: (p) => wiggle(STALK, wave(p, 6), smooth(Math.min(1, Math.max(0, (p - 0.16) / 0.22))) * smooth(Math.min(1, (1 - p) / 0.12))),
   }),

@@ -31,9 +31,9 @@ export function describe(view: CatView): { width: number; height: number; label:
   // a random part is only known once mounted, so the name leaves it out (and server and client agree)
   const coatName = v.coat === 'random' ? '' : resolveLook({ coat: v.coat }).coat.label.en;
   const motionName = v.auto || v.motion === 'random' ? '' : resolveMotion(v.motion).label.en;
-  const coat = coatName ? `${coatName} ` : '';
+  const coat = !coatName ? 'cat' : /\bcat$/i.test(coatName) ? coatName : `${coatName} cat`;
   const motion = motionName ? `: ${motionName}` : '';
-  const label = `${coat}cat${motion}`;
+  const label = `${coat}${motion}`;
   return { ...size, label: label[0]!.toUpperCase() + label.slice(1) };
 }
 
