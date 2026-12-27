@@ -2,7 +2,9 @@
 
 [日本語](README.ja.md)
 
-![Five pixel-art cats kneading, scratching, hopping sideways, chattering and pouncing](docs/media/hero.png)
+[![Five pixel-art cats kneading, scratching, hopping sideways, chattering and pouncing](docs/media/hero.png)](https://k-k1.github.io/nyanpix/)
+
+**[▶ Play with the cats in your browser](https://k-k1.github.io/nyanpix/)**
 
 Animated pixel-art cats: any motion × any coat × any fur length. There are no image files; every frame is computed.
 The core is dependency-free TypeScript and draws to React, a canvas, a terminal or a PNG.

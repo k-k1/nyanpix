@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-![こねる、首をかく、やんのかステップ、ケケケケ、飛びかかる 5 匹のドット絵猫](docs/media/hero.png)
+[![こねる、首をかく、やんのかステップ、ケケケケ、飛びかかる 5 匹のドット絵猫](docs/media/hero.png)](https://k-k1.github.io/nyanpix/?lang=ja)
+
+**[▶ ブラウザで遊ぶ](https://k-k1.github.io/nyanpix/?lang=ja)**
 
 ドット絵の猫を、しぐさ × 柄 × 毛の長さの組み合わせで動かすライブラリです。画像ファイルは使わず、毎フレーム計算で描写します。
 コアは依存なしの TypeScript で、React・canvas・ターミナル・PNG のどれでも使えます。
