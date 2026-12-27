@@ -40,7 +40,14 @@ function App({ saved }: { saved: Partial<State> }) {
   const [lang, setLang] = useState(firstLang);
   const t = (en: string, ja: string) => (lang === 'ja' ? ja : en), title = t('Pixel Cat Field Guide', 'ドット絵ねこ図鑑');
   useEffect(() => { document.documentElement.lang = lang; document.title = title; }, [lang, title]);
-  const speak = (next: Lang) => { setLang(next); setNote(''); try { localStorage.setItem(LANG_KEY, next); } catch { /* storage may be blocked */ } };
+  const speak = (next: Lang) => {
+    setLang(next); setNote('');
+    try { localStorage.setItem(LANG_KEY, next); } catch { /* storage may be blocked */ }
+    // ?lang= wins on load, so it has to follow the choice
+    const url = new URL(location.href);
+    url.searchParams.set('lang', next);
+    try { history.replaceState(history.state, '', url); } catch { /* not allowed in some embeds */ }
+  };
   const [zoom, setZoom] = useState(0); // CSS px per dot; 0 fills the stage
   const finest = 1 / (globalThis.devicePixelRatio || 1);
   const [doing, setDoing] = useState<string>(s.motion);
@@ -76,6 +83,7 @@ function App({ saved }: { saved: Partial<State> }) {
         <div className="row"><span>{t('Motion', 'しぐさ')}</span><div className="chips">
           <button aria-pressed={s.auto} onClick={() => { setDoing(s.motion); patch({ auto: !s.auto }); }}>{t('Auto', '気まま')}</button>
           {motions.map((m) => <button key={m.id} aria-pressed={!s.auto && m.id === s.motion} onClick={() => patch({ motion: m.id as MotionId, auto: false })}>{m.label[lang]}</button>)}</div></div>
+        <div className="row"><span>{t('Coat', '柄')}</span><div className="chips">{coats.map((c) => <button key={c.id} aria-pressed={c.id === s.coat} onClick={() => patch({ coat: c.id as CoatId })}>{c.label[lang]}</button>)}</div></div>
         <div className="row"><span>{t('Fur', '毛の長さ')}</span><div className="chips">{(Object.keys(FURS) as FurId[]).map((f) => <button key={f} aria-pressed={f === s.fur} onClick={() => patch({ fur: f })}>{FUR_LABEL[f][lang]}</button>)}</div></div>
         <div className="row"><span>{t('Body', '体つき')}</span><div className="chips">
           <button aria-pressed={s.age === 'kitten'} onClick={() => patch({ age: s.age === 'kitten' ? 'adult' : 'kitten' })}>{t('Kitten', '子猫')}</button>
@@ -103,7 +111,7 @@ function App({ saved }: { saved: Partial<State> }) {
           <p role="status">{note}</p></div></div>
         <div className="row"><span><label htmlFor="speed">{t('Speed', 'はやさ')}</label></span><input id="speed" type="range" min="0.25" max="2" step="0.25" value={s.speed} onChange={(e) => patch({ speed: Number(e.target.value) })} /></div>
       </div></div>
-      <section className="wrap"><h2>{t('Pick a coat', '柄をえらぶ')}</h2><div className="grid">{coats.map((c) => (
+      <section className="wrap"><h2>{t('Compare coats', '柄を見くらべる')}</h2><div className="grid">{coats.map((c) => (
         <button key={c.id} aria-pressed={c.id === s.coat} onClick={() => patch({ coat: c.id as CoatId })}>
           <NyanPix coat={c} fur={s.fur} seed={s.seed} motion="sit" scale={2} fps={4} label="" />{c.label[lang]}
         </button>))}</div></section>
