@@ -70,13 +70,13 @@ function App({ saved }: { saved: Partial<State> }) {
         <div className={zoom ? 'room' : 'room full'}><NyanPix {...cat} onMotionChange={setDoing} scale={zoom || 648 / s.width} /></div>
       </div></div>
       <div className="panel"><div className="wrap">
+        <div className="row"><span>{t('Cat', 'ねこ')}</span><div className="chips">
+          <button onClick={() => patch(randomCat())}>{t('Surprise me', 'おまかせ')}</button>
+          <button onClick={() => patch({ seed: Math.floor(Math.random() * 65535) })}>{t('New markings', '模様を変える')}</button></div></div>
         <div className="row"><span>{t('Motion', 'しぐさ')}</span><div className="chips">
           <button aria-pressed={s.auto} onClick={() => { setDoing(s.motion); patch({ auto: !s.auto }); }}>{t('Auto', '気まま')}</button>
           {motions.map((m) => <button key={m.id} aria-pressed={!s.auto && m.id === s.motion} onClick={() => patch({ motion: m.id as MotionId, auto: false })}>{m.label[lang]}</button>)}</div></div>
-        <div className="row"><span>{t('Fur', '毛の長さ')}</span><div className="chips">{(Object.keys(FURS) as FurId[]).map((f) => <button key={f} aria-pressed={f === s.fur} onClick={() => patch({ fur: f })}>{FUR_LABEL[f][lang]}</button>)}
-          <button aria-pressed={s.flip} onClick={() => patch({ flip: !s.flip })}>{t('Face left', '左を向く')}</button>
-          <button onClick={() => patch({ seed: Math.floor(Math.random() * 65535) })}>{t('New markings', '模様を変える')}</button>
-          <button onClick={() => patch(randomCat())}>{t('Surprise me', 'おまかせ')}</button></div></div>
+        <div className="row"><span>{t('Fur', '毛の長さ')}</span><div className="chips">{(Object.keys(FURS) as FurId[]).map((f) => <button key={f} aria-pressed={f === s.fur} onClick={() => patch({ fur: f })}>{FUR_LABEL[f][lang]}</button>)}</div></div>
         <div className="row"><span>{t('Body', '体つき')}</span><div className="chips">
           <button aria-pressed={s.age === 'kitten'} onClick={() => patch({ age: s.age === 'kitten' ? 'adult' : 'kitten' })}>{t('Kitten', '子猫')}</button>
           <button aria-pressed={s.ears === 'folded'} onClick={() => patch({ ears: s.ears === 'folded' ? 'upright' : 'folded' })}>{t('Folded ears', '折れ耳')}</button></div></div>
@@ -87,6 +87,7 @@ function App({ saved }: { saved: Partial<State> }) {
           <button aria-pressed={!!s.rightEye} onClick={() => patch(s.rightEye ? { rightEye: undefined } : { eyes: EYE_COLORS.blue, rightEye: EYE_COLORS.yellow })}>{t('Odd eyes', 'オッドアイ')}</button></div></div>
         {s.rightEye && <div className="row"><span>{t('Right eye', '右目')}</span><div className="chips"><Swatches id="eye-right" lang={lang} value={s.rightEye} onPick={(rightEye) => patch({ rightEye })} /></div></div>}
         <div className="row"><span>{t('Sakura ear', 'さくら耳')}</span><div className="chips">{([[undefined, 'None', 'なし'], ['right', 'Right ear', '右耳'], ['left', 'Left ear', '左耳']] as const).map(([v, en, ja]) => <button key={en} disabled={s.ears === 'folded'} aria-pressed={s.ear === v} onClick={() => patch({ ear: v })}>{t(en, ja)}</button>)}</div></div>
+        <div className="row"><span>{t('Facing', '向き')}</span><div className="chips">{([[false, 'Right', '右'], [true, 'Left', '左']] as const).map(([v, en, ja]) => <button key={en} aria-pressed={s.flip === v} onClick={() => patch({ flip: v })}>{t(en, ja)}</button>)}</div></div>
         <div className="row"><span>{t('Dots across', 'ドット数')}</span><div className="chips">{[72, 48, 36, 32, 24].map((w) => <button key={w} aria-pressed={w === s.width} onClick={() => patch({ width: w })}>{t(`${w}`, `横${w}`)}</button>)}</div></div>
         <div className="row"><span>{t('Zoom', '表示サイズ')}</span><div className="chips">
           {finest < 1 && <button aria-pressed={zoom === finest} onClick={() => setZoom(finest)}>{t('Smallest', '最小')}</button>}
