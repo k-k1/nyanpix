@@ -1,0 +1,11 @@
+export { CatPlayer, drawCat, resolveLook, resolveMotion, type CatOptions, type PlayOptions } from './core/cat.ts';
+export { COATS, defineCoat, type CoatId } from './core/coats.ts';
+export { noise, type Coat, type Layer, type LayerFn, type Amount, type Surface } from './core/coat.ts';
+export { MOTIONS, defineMotion, type Motion, type MotionId } from './core/motions.ts';
+export { CROUCH, GROUND, HEIGHT, LOAF, SIT, STAND, WIDTH, blendPose, keyframes, smooth, transition, type Effect, type Eyes, type GlyphId, type Key, type MouthShape, type Pose } from './core/pose.ts';
+export { EYE_COLORS, MIN_WIDTH, frameSize, renderFrame, type EyeColors, type Frame, type Look, type RenderOptions } from './core/render.ts';
+export { FURS, type Fur, type FurId } from './core/shape.ts';
+export { decodeCat, encodeCat, parseCat, randomCat, rollCat, type CatSettings, type DecodedCat } from './core/code.ts';
+export { mountCat, type CatView } from './dom/mount.ts';
+export type { Body } from './core/body.ts';
+export { AutoCat } from './core/auto.ts';
