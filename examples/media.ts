@@ -1,4 +1,4 @@
-// node examples/media.ts  -> docs/media/*.png, the animated pictures in the README
+// node examples/media.ts  -> docs/media/*.png, the animated pictures in the README, and demo/public/, the gallery's icons
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { COATS, drawCat, MOTIONS, type CatOptions, type CoatId, type Frame, type MotionId } from '../src/index.ts';
 import { encodePng, renderMotion, spriteSheet, upscale } from '../src/node/index.ts';
@@ -41,4 +41,30 @@ bytes += save('hero', Array.from({ length: count }, (_, i) => spriteSheet(STRIP.
   const cycles = Math.max(1, Math.round((SECONDS * 1000) / MOTIONS.get(o.motion as string)!.duration));
   return drawCat({ ...o, p: ((i / count) * cycles) % 1 });
 }))), 2, FPS);
+// the gallery's icon: the head of a sitting calico, 20 x 20 dots
+const ICON = 20, PUBLIC = 'demo/public', sitting = drawCat({ coat: 'calico', motion: 'sit', effects: false });
+const icon: Frame = { width: ICON, height: ICON, data: new Uint8ClampedArray(ICON * ICON * 4) };
+for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON; x++) {
+  // the last two rows hold the shoulders as well: keep the chin, then close it with outline
+  if ((y === 18 && x < 4) || (y === 19 && (x < 6 || x > 13))) continue;
+  const from = y === 19 ? (13 * sitting.width + 33) * 4 : ((y + 13) * sitting.width + x + 30) * 4;
+  icon.data.set(sitting.data.subarray(from, from + 4), (y * ICON + x) * 4);
+}
+const hex = (i: number) => `#${[0, 1, 2].map((c) => icon.data[i + c]!.toString(16).padStart(2, '0')).join('')}`;
+const paths = new Map<string, string>();
+for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON; x++) {
+  const i = (y * ICON + x) * 4;
+  if (icon.data[i + 3]) paths.set(hex(i), `${paths.get(hex(i)) ?? ''}M${x} ${y}h1v1h-1z`);
+}
+mkdirSync(PUBLIC, { recursive: true });
+writeFileSync(`${PUBLIC}/favicon.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ICON} ${ICON}" shape-rendering="crispEdges">${[...paths].map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('')}</svg>\n`);
+writeFileSync(`${PUBLIC}/favicon.png`, encodePng(upscale(icon, 2)));
+// home screens want an opaque 180 px square
+const TOUCH = 180, face = upscale(icon, 7), edge = (TOUCH - face.width) / 2, touch: Frame = { width: TOUCH, height: TOUCH, data: new Uint8ClampedArray(TOUCH * TOUCH * 4) };
+for (let y = 0; y < TOUCH; y++) for (let x = 0; x < TOUCH; x++) {
+  const i = ((y - edge) * face.width + x - edge) * 4, inside = x >= edge && y >= edge && x < TOUCH - edge && y < TOUCH - edge;
+  touch.data.set(inside && face.data[i + 3] ? face.data.subarray(i, i + 4) : [245, 188, 178, 255], (y * TOUCH + x) * 4);
+}
+writeFileSync(`${PUBLIC}/apple-touch-icon.png`, encodePng(touch));
+
 console.log(`${Object.keys(CAST).length + COATS.size + 1} files, ${Math.round(bytes / 1024)} kB -> ${OUT}`);
