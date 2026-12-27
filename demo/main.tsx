@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { COATS, EYE_COLORS, FURS, MOTIONS, decodeCat, encodeCat, randomCat, type Body, type CatSettings, type CoatId, type FurId, type MotionId } from '../src/index.ts';
 import { NyanPix } from '../src/react/NyanPix.tsx';
@@ -6,6 +6,7 @@ import { NyanPix } from '../src/react/NyanPix.tsx';
 type State = { coat: CoatId; fur: FurId; motion: MotionId; seed: number; speed: number; flip: boolean; width: number; eyes?: string; rightEye?: string; ear?: 'left' | 'right'; auto: boolean } & Body
 interface Hot { data?: Partial<State>; ready?(fn: (d: Partial<State>) => void): void; snapshot?(fn: () => State): void }
 const hot = (globalThis as { claude?: { hot?: Hot } }).claude?.hot;
+declare const NYANPIX_VERSION: string; // from package.json, see vite.config.ts
 type Lang = 'en' | 'ja';
 type Text = { en: string; ja: string };
 const REPO = 'https://github.com/k-k1/nyanpix', SITE = 'https://k-k1.github.io/nyanpix/', LANG_KEY = 'nyanpix-lang';
@@ -30,6 +31,18 @@ const PARTS = {
   coat: { ja: '柄', en: 'Coat' }, seed: { ja: '模様', en: 'Markings' }, fur: { ja: '毛の長さ', en: 'Fur' }, motion: { ja: 'しぐさ', en: 'Motion' },
   body: { ja: '体つき', en: 'Body' }, eyes: { ja: '目の色', en: 'Eyes' }, sakuraEar: { ja: 'さくら耳', en: 'Sakura ear' },
 };
+/** A piece of code with what to do with it. The button itself says whether the copy worked. */
+function Snippet({ lang, title, how, code }: { lang: Lang; title: string; how: ReactNode; code: string }) {
+  const [copied, setCopied] = useState<{ code: string; ok: boolean }>();
+  const done = copied?.code === code ? copied.ok : undefined;
+  const label = done === undefined ? { en: 'Copy', ja: 'コピー' } : done ? { en: 'Copied', ja: 'コピーしました' } : { en: 'Select the code and copy it', ja: 'コードを選択してコピーしてください' };
+  return <div className="snippet">
+    <h3>{title}</h3><p>{how}</p>
+    <pre><code>{code}</code></pre>
+    <button aria-live="polite" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied({ code, ok: true }), () => setCopied({ code, ok: false }))}>{label[lang]}</button>
+  </div>;
+}
+
 type Part = keyof typeof PARTS;
 /** Change one query parameter in the address bar, without a history entry. */
 const setParam = (name: string, value: string) => {
@@ -91,7 +104,6 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
     return () => seen.disconnect();
   }, []);
   const motions = [...MOTIONS.values()], coats = [...COATS.values()];
-  const code = `// React\n<NyanPix code="${id}" />\n\n<!-- HTML -->\n<nyan-pix code="${id}"></nyan-pix>`;
   return (
     <main>
       <div className="stage"><div className="wrap">
@@ -141,7 +153,14 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
         <button key={c.id} aria-pressed={c.id === s.coat} onClick={() => patch({ coat: c.id as CoatId })}>
           <NyanPix coat={c} fur={s.fur} seed={s.seed} motion="sit" scale={2} fps={4} label="" />{c.label[lang]}
         </button>))}</div></section>
-      <section className="wrap"><h2>{t('Code for this cat', 'このねこのコード')}</h2><pre><code>{code}</code></pre></section>
+      <section className="wrap use"><h2>{t('Put this cat on your page', 'サイトに猫を置く')}</h2>
+        <p>{t('The long number is this cat. Change the cat above and the code below changes with it.', '長い数字がこの猫を表しています。上で猫を変えると、下のコードも変わります。')}</p>
+        <Snippet lang={lang} title={t('Any web page', 'ふつうの Web ページ')} code={`<script src="https://cdn.jsdelivr.net/npm/nyanpix@${NYANPIX_VERSION}"></script>\n<nyan-pix code="${id}"></nyan-pix>`}
+          how={t('Paste these two lines into your HTML where the cat should sit. Nothing to install.', 'HTML の猫を置きたい場所に、この 2 行を貼りつけます。インストールは要りません。')} />
+        <Snippet lang={lang} title="React" code={`import { NyanPix } from 'nyanpix/react';\n\n<NyanPix code="${id}" />`}
+          how={<>{t('Run ', '先に ')}<code>npm install nyanpix</code>{t(' first, then use it like any other component.', ' を実行してから、ふつうの部品と同じように使います。')}</>} />
+        <p><a href={`${REPO}${t('#readme', '/blob/main/README.ja.md')}`}>{t('Size, speed and everything else: README', '大きさや速さなど、くわしい使い方は README へ')}</a></p>
+      </section>
     </main>
   );
 }
