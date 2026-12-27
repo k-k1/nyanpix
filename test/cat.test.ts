@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { COATS, AutoCat, CatPlayer, decodeCat, encodeCat, parseCat, randomCat, rollCat, FURS, HEIGHT, MOTIONS, SIT, WIDTH, defineCoat, defineMotion, drawCat, renderFrame, resolveLook, type CoatId, type FurId, type Frame, type MotionId, type Pose } from '../src/index.ts';
+import { paint } from '../src/core/coat.ts';
 import { encodePng, renderMotion, spriteSheet, toAnsi, upscale } from '../src/node/index.ts';
 
 const motions = [...MOTIONS.keys()] as MotionId[], coats = [...COATS.keys()] as CoatId[], furs = Object.keys(FURS) as FurId[];
@@ -426,4 +427,18 @@ test('the spoken name says "cat" once', async () => {
   assert.equal(describe({ coat: 'buchi', motion: 'knead' }).label, 'Cow cat: Make biscuits');
   assert.equal(describe({ coat: 'calico', motion: 'sit' }).label, 'Calico cat: Sit');
   assert.equal(describe({ code: 'f'.repeat(20) }).label, 'Cat');
+});
+
+test('white coats keep a white belly, and some cats wear socks that do not match', () => {
+  const at = (coat: string, part: 'body' | 'leg', u: number, v: number, index: number, seed: number) => {
+    const c = COATS.get(coat)!;
+    return ['white', ...(coat === 'buchi' ? ['base'] : [])].includes(paint(c, { part, u, v, index, seed }));
+  };
+  for (const coat of ['buchi', 'tuxedo', 'kiji-white', 'saba-white', 'red-white', 'blue-white', 'cream-white', 'calico', 'dilute-calico'])
+    for (let seed = 1; seed <= 60; seed++) for (let u = 0; u <= 1; u += 0.1) assert.ok(at(coat, 'body', u, 0.6, 0, seed), `${coat} seed ${seed} u ${u}`);
+  // how far down each leg the colour reaches, 0..10
+  const reach = (seed: number) => [0, 1, 2, 3].map((leg) => Array.from({ length: 11 }, (_, i) => i).filter((i) => !at('tuxedo', 'leg', i / 10, 0, leg, seed)).length);
+  const cats = Array.from({ length: 60 }, (_, i) => reach(i + 1));
+  const mismatched = cats.filter((c) => Math.max(...c) - Math.min(...c) >= 3).length;
+  assert.ok(mismatched > 10 && mismatched < 50, `${mismatched} of 60 cats have odd socks`);
 });

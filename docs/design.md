@@ -58,7 +58,7 @@ defineCoat({
 })
 ```
 
-The ready-made layers are `tabby` (mackerel / classic / spotted / ticked), `patches`, `white`, `points` and `muzzle`. For anything else write a function, as above. Shadow and outline colours are derived from the ground colour.
+The ready-made layers are `tabby` (mackerel / classic / spotted / ticked), `patches`, `white`, `points` and `muzzle`. `saddle: true` on `patches` keeps them off the legs, belly and chin. For anything else write a function, as above. Shadow and outline colours are derived from the ground colour.
 
 Give a layer an `amount` range such as `[0.3, 0.6]` and the seed decides how much.
 
@@ -67,7 +67,7 @@ Give a layer an `amount` range such as `[0.3, 0.6]` and the seed decides how muc
 People save codes and use them years later. So:
 
 - When you add a built-in coat or motion, append it to the **end** of its table in `src/core/code.ts`. Never reorder or remove.
-- If a change to the drawing or a coat turns an existing code into a different-looking cat, raise `VERSION`.
+- If a change to the drawing or a coat turns an existing code into a different-looking cat, raise `VERSION`. The one exception is 0.2.0: on the day of the first release it changed the markings of coats with white (white belly, odd socks, cow-cat patches on the upper side) without raising it.
 - All bits set (`f` in every digit of a part) means random, so never use it as a value.
 - Never edit the fixed codes in the tests.
 

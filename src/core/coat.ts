@@ -20,7 +20,8 @@ export type LayerFn = (s: Surface) => string | undefined;
 
 export type Layer =
   | { type: 'tabby'; color: string; pattern: 'mackerel' | 'classic' | 'spotted' | 'ticked' }
-  | { type: 'patches'; color: string; amount: Amount; size?: number; salt?: number }
+  /** `saddle` keeps the patches on the upper side: a cat's white spreads from the feet and belly up */
+  | { type: 'patches'; color: string; amount: Amount; size?: number; salt?: number; saddle?: boolean }
   | { type: 'white'; color: string; amount: Amount }
   | { type: 'points'; color: string }
   | { type: 'muzzle'; color: string }
@@ -116,12 +117,19 @@ function tabby(s: Surface, pattern: 'mackerel' | 'classic' | 'spotted' | 'ticked
   return v < 0.7 && length(cu, cv * 0.9) < 0.34;
 }
 
+/** Where the white starts on each leg. Some cats have white legs, others socks that need not match. */
+function sock(s: Surface, amount: number): number {
+  if (hash(s.seed, 5, 31) < 0.4) return 1.02 - amount * 1.35;
+  const pick = hash(s.seed, s.index + 6, 31); // a bare leg, a toe cap, or anything up to a knee sock
+  return pick < 0.14 ? 2 : pick < 0.34 ? 0.86 : 0.8 - (pick - 0.34) * 0.75;
+}
+
 function white(s: Surface, amount: number): boolean {
   const [gx, gy] = grain(s);
   const wobble = (noise(gx / 5, gy / 5, s.seed + 91) - 0.5) * 0.5;
   switch (s.part) {
-    case 'body': return s.v + s.u * 0.25 + wobble > 1.15 - amount * 1.5;
-    case 'leg': return s.u > 1.02 - amount * 1.35 + wobble * 0.4;
+    case 'body': return s.v > 0.5 || s.v + s.u * 0.25 + wobble > 1.15 - amount * 1.5; // the belly is always white
+    case 'leg': return s.u > sock(s, amount) + wobble * 0.3;
     case 'tail': return amount > 0.55 && s.u > 0.82;
     case 'ear': return amount > 0.95;
     // inverted V opening from the forehead to the chin: the "hachiware" split
@@ -135,10 +143,12 @@ function hits(layer: Exclude<Layer, LayerFn>, s: Surface): boolean {
     case 'white': return white(s, amountOf(layer.amount, s.seed, 1));
     case 'patches': {
       const [x, y] = grain(s);
+      const low = s.part === 'body' || s.part === 'head' ? s.v : -1; // patches shrink toward the belly and the chin
+      if (layer.saddle && (s.part === 'leg' || low > 0.45)) return false;
       const size = layer.size ?? 6;
       const salt = s.seed * 31 + (layer.salt ?? 0) * 7 + PART_SALT[s.part];
       return noise(x / size + 40, y / size + 40, salt) * 0.7 + noise(x / size * 2.1, y / size * 2.1, salt + 5) * 0.3
-        > 0.82 - amountOf(layer.amount, s.seed, 2 + (layer.salt ?? 0)) * 0.64;
+        > 0.82 - amountOf(layer.amount, s.seed, 2 + (layer.salt ?? 0)) * 0.64 + (layer.saddle ? Math.max(0, low + 0.25) * 0.3 : 0);
     }
     case 'points':
       if (s.part === 'ear' || s.part === 'tail') return true;
