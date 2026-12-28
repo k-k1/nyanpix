@@ -46,7 +46,7 @@ It is plain ESM with type definitions, so Vite and other bundlers need no plugin
 Add this `<script>` to any page and drop in a cat.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.3.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.3.1"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
@@ -84,6 +84,12 @@ Give the cat some room with `roam` and it walks, runs, sneaks and pounces along 
 
 `roam` turns on auto mode; walking may come up again within the last 4 motions. With `auto={false}` (`auto="false"` in HTML) the cat keeps to one motion, so `motion="walk"` paces back and forth.
 Cat codes do not hold `roam` or `exclude`; set them next to `code`. Without a canvas, use `Roamer`, which gives the pose, the position and the direction.
+
+## Reduced motion and errors
+
+For people who ask their system for reduced motion, the cat is a still picture. It starts and stops moving as that setting changes.
+
+If the browser cannot give the cat a canvas to draw on, `onError(error)` is called once (the `error` event on `<nyan-pix>`), so that you can show something else.
 
 ## Body
 

@@ -25,13 +25,15 @@ export type CatView = CatSettings & {
   /** motions an `auto` cat never chooses */
   exclude?: readonly MotionId[];
   onMotionEnd?: () => void;
+  /** the canvas cannot be drawn on, for example because the browser is out of canvas memory; called once, to show something else instead */
+  onError?: (error: Error) => void;
   /** called with the motion id each time an `auto` cat moves on */
   onMotionChange?: (id: string) => void;
 };
 
-export function withCode<T extends CatView>(view: T): T {
+export function withCode<T extends CatView>(view: T, still = false): T {
   const auto = view.auto ?? (view.roam ? true : undefined); // a code says whether its cat is auto; roaming goes first
-  const motion = view.motion ?? (view.roam && auto ? 'walk' : undefined); // sets off at once, rather than after whatever the code starts with
+  const motion = view.motion ?? (view.roam && auto ? (still ? 'sit' : 'walk') : undefined); // sets off at once, whatever the code starts with; a still is better seated than in mid-step
   if (!view.code) return auto === view.auto && motion === view.motion ? view : { ...view, auto, motion };
   const given = Object.fromEntries(Object.entries({ ...view, auto, motion }).filter(([, v]) => v !== undefined));
   return { ...parseCat(view.code), ...given } as T;
@@ -60,8 +62,8 @@ export function mountCat(canvas: HTMLCanvasElement, initial: CatView = {}) {
   const player = new CatPlayer();
   const roll = Math.floor(Math.random() * 2 ** 32); // random parts stay the same cat for as long as it is mounted
   let view: ReturnType<typeof rollCat<CatView>>, look: Look, motion: Motion | undefined, loop = true, auto: AutoCat | undefined, autoSeed: number | undefined, avoided = '', roamer: Roamer | undefined;
-  let clock = 0, raf = 0, last = 0, due = 0, visible = typeof IntersectionObserver !== 'function';
-  const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let clock = 0, raf = 0, last = 0, due = 0, visible = typeof IntersectionObserver !== 'function', destroyed = false, asGiven = initial;
+  const preference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), reducedMotion = () => !!preference?.matches;
 
   const strip = (frame: number) => stripWidth(view, frame, view.roam === 'fill' ? canvas.clientWidth : view.roam);
   /** how far the frame can move, in canvas units */
@@ -88,6 +90,7 @@ export function mountCat(canvas: HTMLCanvasElement, initial: CatView = {}) {
     if (visible && !view.paused && !reducedMotion()) raf = requestAnimationFrame(tick);
   };
   const run = () => {
+    if (destroyed || !ctx) return;
     if (!visible || view.paused || reducedMotion()) {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       return;
@@ -97,14 +100,15 @@ export function mountCat(canvas: HTMLCanvasElement, initial: CatView = {}) {
     raf = requestAnimationFrame(tick);
   };
   const update = (next: CatView) => {
-    view = rollCat(withCode(next), rng(roll));
+    asGiven = next;
+    view = rollCat(withCode(next, reducedMotion()), rng(roll));
     look = resolveLook(view);
     const asked = resolveMotion(view.motion), exclude = view.exclude ?? [];
     const to = view.auto ? startWithout(asked, exclude) : asked, wantLoop = view.auto || (view.loop ?? true);
     const seed = view.auto ? (view.autoSeed ?? roll) : undefined, restart = seed !== autoSeed;
     const habits = () => new AutoCat(player, seed, { exclude, span: span() });
     if (to !== motion || wantLoop !== loop || (restart && player.motion !== to)) {
-      player.play(to, clock, { loop: wantLoop, onEnd: () => view.onMotionEnd?.(), ...(motion ? {} : { fade: 0 }) });
+      player.play(to, clock, { loop: wantLoop, onEnd: () => view.onMotionEnd?.(), ...(motion && !reducedMotion() ? {} : { fade: 0 }) });
       motion = to; loop = wantLoop;
       if (auto) auto = habits();
     }
@@ -120,6 +124,9 @@ export function mountCat(canvas: HTMLCanvasElement, initial: CatView = {}) {
     draw(); run();
   };
   update(initial);
+  if (!ctx) initial.onError?.(new Error('nyanpix: this canvas has no 2d context'));
+  const preferenceChanged = () => update(asGiven);
+  preference?.addEventListener?.('change', preferenceChanged);
   const seen = typeof IntersectionObserver === 'function'
     ? new IntersectionObserver((entries) => { visible = entries.at(-1)!.isIntersecting; run(); })
     : undefined;
@@ -135,6 +142,6 @@ export function mountCat(canvas: HTMLCanvasElement, initial: CatView = {}) {
     update,
     /** the code of the cat on screen, with random parts settled */
     code: () => encodeCat(view),
-    destroy() { seen?.disconnect(); resized?.disconnect(); if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+    destroy() { destroyed = true; preference?.removeEventListener?.('change', preferenceChanged); seen?.disconnect(); resized?.disconnect(); if (raf) { cancelAnimationFrame(raf); raf = 0; } },
   };
 }

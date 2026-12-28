@@ -15,6 +15,7 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
  * eyes takes one colour, or two for odd eyes: "left right". sakura-ear is "left" or "right".
  * coat fur motion seed eyes tail ears age sakura-ear also take "random"; currentCode is the code of the cat that came out.
  * roam is the room to walk around in, in CSS pixels, or "fill" for all the width there is; it turns auto on (auto="false" keeps one motion). exclude lists motions auto never picks: "hiss threaten".
+ * Fires "error" if the canvas cannot be drawn on.
  * With `once`, fires "motionend" when the motion is over. aria-label overrides the default name.
  */
 export class NyanPixElement extends Base {
@@ -42,6 +43,7 @@ export class NyanPixElement extends Base {
       autoSeed: num('auto-seed'), roam: this.getAttribute('roam')?.trim() === 'fill' ? 'fill' : num('roam'), exclude: text('exclude')?.split(/[\s,]+/) as CatView['exclude'],
       onMotionChange: (id) => this.dispatchEvent(new CustomEvent('motionchange', { detail: id })),
       paused: this.hasAttribute('paused'), loop: !this.hasAttribute('once'),
+      onError: (error) => this.dispatchEvent(new CustomEvent('error', { detail: error })),
       onMotionEnd: () => this.dispatchEvent(new Event('motionend')),
     };
   }

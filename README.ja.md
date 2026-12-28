@@ -46,7 +46,7 @@ import { encodePng, renderMotion } from 'nyanpix/node';             // 透過 PN
 HTML に次の `<script>` を加えるだけでいつでも猫を差し込めます。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.3.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.3.1"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
@@ -85,6 +85,12 @@ npm でインストールして `<nyan-pix>` を使うときは、`import 'nyanp
 `roam` を付けると、自動で気ままになります。歩くしぐさは、直近 4 回に入っていてもまた選ばれることがあります。
 `auto={false}`（HTML では `auto="false"`）を付けると 1 つのしぐさだけを続けるので、`motion="walk"` なら行ったり来たりします。
 `roam` と `exclude` はコードに入らないので、`code` と並べて指定してください。canvas を使わないときは、姿勢・位置・向きを返す `Roamer` を使います。
+
+## 動きを減らす設定とエラー
+
+OS で「視差効果を減らす」などの動きを減らす設定にしている人には、猫は静止画で表示されます。設定が変わると、その場で動き出したり止まったりします。
+
+ブラウザが描画用の canvas を用意できなかったときは、`onError(error)` が 1 回呼ばれます（`<nyan-pix>` では `error` イベント）。代わりの表示に切り替えるときに使ってください。
 
 ## 体つき
 

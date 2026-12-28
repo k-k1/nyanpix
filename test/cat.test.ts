@@ -401,7 +401,10 @@ test('NyanPixElement handles whitespace-only eyes, invalid numeric attrs, and em
       hasAttribute: (n: string) => boolean;
       connectedCallback: () => void;
       disconnectedCallback: () => void;
+      dispatchEvent: (e: Event) => void;
     };
+    const events: string[] = [];
+    el.dispatchEvent = (e) => events.push(e.type);
     el.attachShadow = () => ({ append: () => {} });
     el.getAttribute = (n: string) => attrs.get(n) ?? null;
     el.hasAttribute = (n: string) => attrs.has(n);
@@ -411,6 +414,7 @@ test('NyanPixElement handles whitespace-only eyes, invalid numeric attrs, and em
     attrs.set('scale', 'abc');
     attrs.set('aria-label', '');
     el.connectedCallback();
+    assert.deepEqual(events, ['error']); // this canvas has no context
     assert.ok(!canvas.style.cssText.includes('NaN'), `style had NaN: ${canvas.style.cssText}`);
     assert.equal(canvasAttrs.get('aria-hidden'), 'true');
     assert.equal(canvasAttrs.get('role'), undefined);
@@ -530,4 +534,32 @@ test('an auto cat does something else each time it is mounted, unless autoSeed f
   } finally {
     globalThis.requestAnimationFrame = kept.raf; globalThis.cancelAnimationFrame = kept.caf; globalThis.ImageData = kept.image; performance.now = kept.now;
   }
+});
+
+test('mountCat reports a dead canvas, sits still for reduced motion, resumes when that is lifted, and stays dead once destroyed', async () => {
+  const { mountCat } = await import('../src/dom/mount.ts');
+  const names = ['requestAnimationFrame', 'cancelAnimationFrame', 'ImageData', 'matchMedia', 'IntersectionObserver'] as const, g = globalThis as Record<string, unknown>;
+  const kept = names.map((n) => g[n]);
+  let pending = 0, see: ((e: { isIntersecting: boolean }[]) => void) | undefined;
+  const listeners = new Set<() => void>(), preference = { matches: true, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) };
+  g.requestAnimationFrame = () => ++pending; g.cancelAnimationFrame = () => { pending = 0; }; g.ImageData = class {}; g.matchMedia = () => preference;
+  g.IntersectionObserver = class { constructor(f: typeof see) { see = f; } observe() {} disconnect() {} };
+  const canvas = (ctx: unknown) => ({ width: 0, height: 0, getContext: () => ctx }) as unknown as HTMLCanvasElement, ctx = { putImageData() {}, clearRect() {} };
+  try {
+    const cat = mountCat(canvas(ctx), { roam: 600, code: encodeCat({ coat: 'calico', motion: 'run' }) });
+    see!([{ isIntersecting: true }]);
+    assert.equal(decodeCat(cat.code()).motion, 'sit');
+    assert.equal(pending, 0);
+    preference.matches = false; listeners.forEach((f) => f());
+    assert.equal(decodeCat(cat.code()).motion, 'walk');
+    assert.equal(pending, 1);
+    cat.destroy();
+    assert.equal(listeners.size, 0);
+    see!([{ isIntersecting: true }]); // a late notice
+    assert.equal(pending, 0);
+    const errors: string[] = [], dead = mountCat(canvas(null), { onError: (e) => errors.push(e.message) });
+    see!([{ isIntersecting: true }]); dead.update({ onError: (e) => errors.push(e.message) });
+    assert.equal(errors.length, 1);
+    assert.equal(pending, 0);
+  } finally { names.forEach((n, i) => { g[n] = kept[i]; }); }
 });
