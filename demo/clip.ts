@@ -1,31 +1,35 @@
-// The cat as a file to post: a square GIF (X and most chats) or an MP4 (Instagram takes no GIF).
+// The cat as a file to post: a GIF (X and most chats) or a square MP4 (Instagram takes no GIF).
 import { drawCat, resolveMotion, type CatOptions, type Frame, type RenderOptions } from '../src/index.ts';
 
-const WALL = [245, 188, 178, 255], FLOOR = [184, 80, 90, 255];
+type Rgba = readonly number[];
+const WALL: Rgba = [245, 188, 178, 255], FLOOR: Rgba = [184, 80, 90, 255];
 /** GIF counts time in 1/100 s, so 8 is the closest to the 12 steps per second of the page */
 const STEP = 8;
+/** Width of a clip, and its greatest height; the video is drawn at twice this. */
+const SIZE = 540, EDGE = 24;
 export type ClipCat = CatOptions & RenderOptions & { speed?: number };
+/** Words in `dot`-sized dots. Only `lines` go at the top; the tag at the bottom is always the same. */
+export interface Words { lines: readonly string[]; dot: number }
+/** The cat in the pink room: which part of its frames shows, how large, and where. All in pixels but `box`, which is in the cat's dots. */
+export interface Scene { frames: Frame[]; box: { x: number; y: number; w: number; h: number }; scale: number; left: number; top: number; floor: number; width: number; height: number }
 
-/** One whole cycle of the motion, standing in the pink room. */
-export function clipFrames(cat: ClipCat): Frame[] {
+/** One whole cycle of the motion, as large as it fits: the room is cut to where the cat really goes. */
+export function makeScene(cat: ClipCat, words?: Words, square = false): Scene {
   const count = Math.max(2, Math.round(resolveMotion(cat.motion).duration / (cat.speed || 1) / (STEP * 10)));
-  return Array.from({ length: count }, (_, i) => {
-    const f = drawCat({ ...cat, p: i / count }), side = Math.round(f.width * 1.25);
-    const left = Math.floor((side - f.width) / 2), top = Math.round((side - f.height) * 0.7), floor = top + Math.round(f.height * 0.72);
-    const data = new Uint8ClampedArray(side * side * 4);
-    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-      const cx = x - left, cy = y - top, at = (cy * f.width + cx) * 4;
-      const inside = cx >= 0 && cx < f.width && cy >= 0 && cy < f.height && f.data[at + 3]! > 0;
-      data.set(inside ? f.data.subarray(at, at + 4) : y < floor ? WALL : FLOOR, (y * side + x) * 4);
-    }
-    return { width: side, height: side, data };
-  });
+  const frames = Array.from({ length: count }, (_, i) => drawCat({ ...cat, p: i / count })), { width, height } = frames[0]!;
+  let x0 = width, y0 = height, x1 = 0, y1 = 0;
+  for (const { data } of frames) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+  }
+  const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  const above = words ? (MARGIN + words.lines.length * LINE) * words.dot : EDGE, below = words ? TAG * words.dot : EDGE;
+  const scale = Math.max(1, Math.floor(Math.min((SIZE - EDGE * 2) / box.w, (SIZE - above - below) / box.h)));
+  const spare = square ? SIZE - above - below - box.h * scale : 0, top = above + Math.round(spare / 2);
+  return { frames, box, scale, top, left: Math.floor((SIZE - box.w * scale) / 2), floor: top + Math.round((height * 0.72 - y0) * scale), width: SIZE, height: square ? SIZE : above + box.h * scale + below };
 }
 
-/** Text dots across a clip; the same for every cat size, so a small cat keeps a readable title. */
-const TEXT = 270;
-/** Three lines fit between the top edge and the cat's own frame, 15 full-width letters each. */
-const MARGIN = 10, LINES = 3;
+/** Dots from the edge to the words, from one line to the next, and from the top of the tag to the bottom edge. */
+const MARGIN = 8, LINE = 19, TAG = 24, LINES = 3;
 export const LONGEST_TITLE = 45;
 const letters = (text: string) => Array.from(new Intl.Segmenter().segment(text), (s) => s.segment);
 
@@ -46,23 +50,36 @@ export function wrapTitle(text: string, room: number, wide: (text: string) => nu
   return (neat.length > LINES ? wrap(false) : neat).slice(0, LINES);
 }
 
-/** Title on the wall and the tag on the floor, as hard-edged dots. The cat's own frame never reaches either. */
-export async function drawCaption(title: string | readonly string[]): Promise<HTMLCanvasElement> {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true })!, tag = '#nyanpix';
-  canvas.width = canvas.height = TEXT;
-  const font = '16px DotGothic16', INK = [51, 26, 44], WHITE = [255, 255, 255];
-  await document.fonts.load(font, [title].flat().join('') + tag).catch(() => []); // without it the fallback font still reads
-  ctx.font = `${font}, monospace`; ctx.textBaseline = 'top';
-  const wide = (text: string) => Math.floor(ctx.measureText(text).width);
+const FONT = '16px DotGothic16', HASHTAG = '#nyanpix';
+const brush = (canvas: HTMLCanvasElement) => {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.font = `${FONT}, monospace`; ctx.textBaseline = 'top';
+  return { ctx, wide: (text: string) => Math.floor(ctx.measureText(text).width) };
+};
+
+/** Large dots if all the words fit in them: sites shrink pictures, and small dots lose strokes. Smaller ones if not. */
+export async function fitWords(title: string | readonly string[]): Promise<Words> {
+  await document.fonts.load(FONT, [title].flat().join('') + HASHTAG).catch(() => []); // without it the fallback font still reads
+  const { wide } = brush(document.createElement('canvas'));
+  const large = SIZE / 3 - MARGIN * 2, small = SIZE / 2 - MARGIN * 2;
+  if (typeof title !== 'string') return { lines: title, dot: title.every((line) => wide(line) <= large) ? 3 : 2 };
+  const lines = wrapTitle(title, large, wide);
+  return lines.join('').replaceAll(' ', '') === title.replaceAll(' ', '') ? { lines, dot: 3 } : { lines: wrapTitle(title, small, wide), dot: 2 };
+}
+
+/** The words as hard-edged dots, one pixel each, to stretch over the scene. */
+export function drawWords({ lines, dot }: Words, scene: Scene): HTMLCanvasElement {
+  const canvas = document.createElement('canvas'), INK = [51, 26, 44], WHITE = [255, 255, 255];
+  canvas.width = Math.ceil(scene.width / dot); canvas.height = Math.ceil(scene.height / dot);
+  const { ctx, wide } = brush(canvas);
   // one letter at a time; the font sets some strokes on half dots, and the quarter keeps those from filling two
   const write = (text: string, x: number, y: number) => { for (const c of letters(text)) { ctx.fillText(c, Math.round(x) + 0.25, y); x += ctx.measureText(c).width; } };
-  const lines = typeof title === 'string' ? wrapTitle(title, TEXT - MARGIN * 2, wide) : title;
-  const left = Math.max(0, Math.min(MARGIN, ...lines.map((line) => Math.floor((TEXT - wide(line)) / 2)))); // the longest names need the margin
+  const left = Math.max(0, Math.min(MARGIN, ...lines.map((line) => Math.floor((canvas.width - wide(line)) / 2)))); // the longest names need the margin
   ctx.fillStyle = `rgb(${INK})`;
-  lines.forEach((line, i) => write(line, left, MARGIN + i * 20));
+  lines.forEach((line, i) => write(line, left, MARGIN + i * LINE));
   ctx.fillStyle = `rgb(${WHITE})`;
-  write(tag, TEXT - MARGIN - wide(tag), TEXT - 23);
-  const image = ctx.getImageData(0, 0, TEXT, TEXT), d = image.data;
+  write(HASHTAG, canvas.width - MARGIN - wide(HASHTAG), canvas.height - TAG + 3);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height), d = image.data;
   for (let i = 0; i < d.length; i += 4) {
     const ink = i < d.length / 2 ? INK : WHITE;
     if (d[i + 3]! < 128) d.fill(0, i, i + 4);
@@ -96,29 +113,33 @@ function lzw(pixels: Uint8Array): number[] {
   return out;
 }
 
-/** A GIF that loops forever. `scale` is the pixels per dot; `over` is stretched over every frame. */
-export function encodeGif(frames: Frame[], scale: number, over?: Frame): Uint8Array<ArrayBuffer> {
-  const { width, height } = frames[0]!, w = width * scale, h = height * scale;
+/** A GIF that loops forever. `over` is stretched over every frame. */
+export function encodeGif(scene: Scene, over?: Frame): Uint8Array<ArrayBuffer> {
+  const { frames, box, scale, left, top, floor, width: w, height: h } = scene, across = frames[0]!.width;
   // cats are flat colours and fit in 256; if one ever does not, drop low bits until it does
   let palette = new Map<number, number>(), mask = 255;
-  const colour = (d: Uint8ClampedArray, i: number) => ((d[i]! & mask) << 16) | ((d[i + 1]! & mask) << 8) | (d[i + 2]! & mask);
+  const colour = (d: ArrayLike<number>, i: number) => ((d[i]! & mask) << 16) | ((d[i + 1]! & mask) << 8) | (d[i + 2]! & mask);
   for (;; mask = (mask << 1) & 255) {
-    palette = new Map();
-    for (const { data } of over ? [...frames, over] : frames) for (let i = 0; i < data.length; i += 4) { const c = colour(data, i); if (!palette.has(c)) palette.set(c, palette.size); }
+    palette = new Map([[colour(WALL, 0), 0], [colour(FLOOR, 0), 1]]);
+    for (const { data } of over ? [...frames, over] : frames) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { const c = colour(data, i); if (!palette.has(c)) palette.set(c, palette.size); }
     if (palette.size <= 256) break;
   }
   const u16 = (n: number) => [n & 255, n >> 8], table = new Uint8Array(768);
   for (const [c, i] of palette) table.set([c >> 16, (c >> 8) & 255, c & 255], i * 3);
   const parts: Uint8Array[] = [Uint8Array.from([...new TextEncoder().encode('GIF89a'), ...u16(w), ...u16(h), 0xf7, 0, 0]), table,
     Uint8Array.from([0x21, 0xff, 11, ...new TextEncoder().encode('NETSCAPE2.0'), 3, 1, 0, 0, 0])];
-  const top = new Int16Array(w * h).fill(-1); // palette index of the text, where there is any
+  // what never moves: the room, and the words where there are any
+  const room = new Uint8Array(w * h).fill(1, floor * w), written = new Uint8Array(w * h);
   if (over) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (Math.floor((y * over.height) / h) * over.width + Math.floor((x * over.width) / w)) * 4;
-    if (over.data[i + 3]) top[y * w + x] = palette.get(colour(over.data, i))!;
+    if (over.data[i + 3]) { room[y * w + x] = palette.get(colour(over.data, i))!; written[y * w + x] = 1; }
   }
   for (const { data } of frames) {
-    const pixels = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) pixels[y * w + x] = top[y * w + x]! >= 0 ? top[y * w + x]! : palette.get(colour(data, (Math.floor(y / scale) * width + Math.floor(x / scale)) * 4))!;
+    const pixels = room.slice();
+    for (let y = 0; y < box.h * scale; y++) for (let x = 0; x < box.w * scale; x++) {
+      const i = ((box.y + Math.floor(y / scale)) * across + box.x + Math.floor(x / scale)) * 4, at = (top + y) * w + left + x;
+      if (data[i + 3] && !written[at]) pixels[at] = palette.get(colour(data, i))!;
+    }
     parts.push(Uint8Array.from([0x21, 0xf9, 4, 4, ...u16(STEP), 0, 0, 0x2c, 0, 0, 0, 0, ...u16(w), ...u16(h), 0, 8]));
     const body = lzw(pixels);
     for (let i = 0; i < body.length; i += 255) { const block = body.slice(i, i + 255); parts.push(Uint8Array.from([block.length, ...block])); }
@@ -131,15 +152,16 @@ export function encodeGif(frames: Frame[], scale: number, over?: Frame): Uint8Ar
   return all;
 }
 
-const VIDEO = 1080, SHORTEST = 4; // seconds; Instagram wants at least 3
-/** Loaded only when asked for. Throws where the browser has no H.264 encoder. */
-export async function encodeMp4(frames: Frame[], over?: HTMLCanvasElement): Promise<ArrayBuffer> {
+const VIDEO = SIZE * 2, SHORTEST = 4; // seconds; Instagram wants at least 3
+/** Takes a square scene. Loaded only when asked for. Throws where the browser has no H.264 encoder. */
+export async function encodeMp4({ frames, box, scale, left, top, floor }: Scene, over?: HTMLCanvasElement): Promise<ArrayBuffer> {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, canEncodeVideo } = await import('mediabunny');
   if (!(await canEncodeVideo('avc', { width: VIDEO, height: VIDEO }))) throw new Error('no H.264 encoder');
   const canvas = document.createElement('canvas'), small = document.createElement('canvas');
   canvas.width = canvas.height = VIDEO;
-  const ctx = canvas.getContext('2d')!, side = frames[0]!.width;
-  small.width = small.height = side;
+  const ctx = canvas.getContext('2d')!, { width, height } = frames[0]!;
+  small.width = width; small.height = height;
+  ctx.scale(VIDEO / SIZE, VIDEO / SIZE);
   ctx.imageSmoothingEnabled = false;
   const target = new BufferTarget(), output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   const source = new CanvasSource(canvas, { codec: 'avc', bitrate: QUALITY_HIGH });
@@ -147,10 +169,11 @@ export async function encodeMp4(frames: Frame[], over?: HTMLCanvasElement): Prom
   await output.start();
   const step = STEP / 100, loops = Math.ceil(SHORTEST / (frames.length * step));
   for (let i = 0; i < frames.length * loops; i++) {
-    const f = frames[i % frames.length]!;
-    small.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(f.data), side, side), 0, 0);
-    ctx.drawImage(small, 0, 0, VIDEO, VIDEO);
-    if (over) ctx.drawImage(over, 0, 0, VIDEO, VIDEO);
+    small.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(frames[i % frames.length]!.data), width, height), 0, 0);
+    ctx.fillStyle = `rgb(${WALL.slice(0, 3)})`; ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.fillStyle = `rgb(${FLOOR.slice(0, 3)})`; ctx.fillRect(0, floor, SIZE, SIZE - floor);
+    ctx.drawImage(small, box.x, box.y, box.w, box.h, left, top, box.w * scale, box.h * scale);
+    if (over) ctx.drawImage(over, 0, 0, SIZE, SIZE);
     await source.add(i * step, step);
   }
   await output.finalize();

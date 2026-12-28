@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { clipFrames, drawCaption, encodeGif, encodeMp4, LONGEST_TITLE, type ClipCat } from './clip.ts';
+import { drawWords, encodeGif, encodeMp4, fitWords, LONGEST_TITLE, makeScene, type ClipCat } from './clip.ts';
 
 type Clip = { file: File; url: string; title: string; words: string };
 /** `text` replaces the cat's name; empty keeps it */
@@ -12,8 +12,9 @@ export function Share({ cat, code, name, lines, caption, onCaption, link, t }: {
     setState('busy');
     await new Promise((r) => setTimeout(r, 30)); // let "Making it" show first
     try {
-      const frames = clipFrames(cat), side = frames[0]!.width, own = text.trim(), over = on ? await drawCaption(own || lines) : undefined;
-      const file = kind === 'gif' ? new File([encodeGif(frames, Math.max(1, Math.round(540 / side)), over?.getContext('2d')!.getImageData(0, 0, over.width, over.height))], `nyanpix-${code}.gif`, { type: 'image/gif' }) : new File([await encodeMp4(frames, over)], `nyanpix-${code}.mp4`, { type: 'video/mp4' });
+      const own = text.trim(), words = on ? await fitWords(own || lines) : undefined, scene = makeScene(cat, words, kind === 'mp4');
+      const over = words && drawWords(words, scene);
+      const file = kind === 'gif' ? new File([encodeGif(scene, over?.getContext('2d')!.getImageData(0, 0, over.width, over.height))], `nyanpix-${code}.gif`, { type: 'image/gif' }) : new File([await encodeMp4(scene, over)], `nyanpix-${code}.mp4`, { type: 'video/mp4' });
       setClip({ file, url: URL.createObjectURL(file), title: (on && own) || name, words: own });
       setState('idle');
     } catch (e) { console.warn(e); setState(kind === 'mp4' ? 'no-video' : 'failed'); }
@@ -34,7 +35,7 @@ export function Share({ cat, code, name, lines, caption, onCaption, link, t }: {
     <p className="hint" aria-live="polite">{state === 'busy' ? t('Making it…', 'つくっています…')
       : state === 'no-video' ? t('This browser cannot make the video. Try the GIF, or another browser', 'このブラウザでは動画をつくれませんでした。GIF にするか、別のブラウザで試してください')
       : state === 'failed' ? t('That did not work. Please try again', 'うまくいきませんでした。もう一度試してください')
-      : clip ? '' : t('One round of the motion on show becomes a square picture', 'いま見えているしぐさを、正方形の絵にします')}</p>
+      : clip ? '' : t('One round of the motion on show becomes a picture', 'いま見えているしぐさを、1 枚の動く絵にします')}</p>
     {clip && <div className="clip">
       {video ? <video src={clip.url} autoPlay loop muted playsInline controls aria-label={clip.title} /> : <img src={clip.url} alt={clip.title} />}
       <div><p>{clip.title}</p><div className="chips">

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clipFrames, encodeGif, LONGEST_TITLE, wrapTitle } from '../demo/clip.ts';
+import { encodeGif, LONGEST_TITLE, makeScene, wrapTitle } from '../demo/clip.ts';
 
 /** Reads back what encodeGif writes: one global table, full frames. */
 function decode(g: Uint8Array) {
   const w = g[6]! | (g[7]! << 8), frames: number[][] = [];
   let at = 13 + 768;
   for (;;) {
-    if (g[at] === 0x3b) return { w, frames };
+    if (g[at] === 0x3b) return { w, h: g[8]! | (g[9]! << 8), frames };
     if (g[at] === 0x21) { at += 2; while (g[at]) at += g[at]! + 1; at++; continue; }
     assert.equal(g[at], 0x2c);
     at += 11;
@@ -41,22 +41,29 @@ test('a title of the longest length keeps every letter within three lines', () =
   assert.deepEqual(wrapTitle('My cat Momo washes her face every morning', 250, wide), ['My cat Momo washes her face', 'every morning']);
 });
 
-test('text laid over the GIF covers the cat only where it has dots', () => {
-  const frames = clipFrames({ coat: 'black', motion: 'run' }), side = frames[0]!.width, over = { width: 2, height: 2, data: new Uint8ClampedArray(16) };
+test('text laid over the GIF covers only where it has dots', () => {
+  const scene = makeScene({ coat: 'black', motion: 'run' }), { width: w, height: h } = scene, over = { width: 2, height: 2, data: new Uint8ClampedArray(16) };
   over.data.set([1, 2, 3, 255], 4); // the top right quarter
-  const read = decode(encodeGif(frames, 1, over)).frames[0]!, at = (x: number, y: number) => read.slice((y * side + x) * 3, (y * side + x) * 3 + 3);
-  assert.deepEqual(at(side - 1, 0), [1, 2, 3]);
-  assert.deepEqual(at(0, 0), [...frames[0]!.data.subarray(0, 3)]);
-  assert.deepEqual(at(side - 1, side - 1), [...frames[0]!.data.subarray(-4, -1)]);
+  const read = decode(encodeGif(scene, over)).frames[0]!, at = (x: number, y: number) => read.slice((y * w + x) * 3, (y * w + x) * 3 + 3);
+  assert.deepEqual(at(w - 1, 0), [1, 2, 3]);
+  assert.deepEqual(at(0, 0), [245, 188, 178]);
+  assert.deepEqual(at(w - 1, h - 1), [184, 80, 90]);
 });
 
-test('the GIF from the gallery holds exactly the frames that were drawn', () => {
-  const frames = clipFrames({ coat: 'calico', fur: 'long', motion: 'run' }), scale = 2, { w, frames: read } = decode(encodeGif(frames, scale));
-  assert.equal(w, frames[0]!.width * scale);
-  assert.equal(read.length, frames.length);
-  frames.forEach((f, n) => {
-    const want: number[] = [];
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const i = ((y >> 1) * f.width + (x >> 1)) * 4; want.push(f.data[i]!, f.data[i + 1]!, f.data[i + 2]!); }
-    assert.ok(Buffer.from(read[n]!).equals(Buffer.from(want)), `frame ${n}`);
-  });
+test('the GIF from the gallery shows every dot of every frame, within its edges', () => {
+  for (const cat of [{ coat: 'calico', fur: 'long', motion: 'run' }, { coat: 'kiji', motion: 'hiss', width: 24 }] as const) {
+    const scene = makeScene(cat), { box, scale: s, left, top } = scene, { w, h, frames } = decode(encodeGif(scene));
+    assert.deepEqual([w, h, frames.length], [scene.width, scene.height, scene.frames.length]);
+    assert.ok(left >= 0 && top >= 0 && left + box.w * s <= w && top + box.h * s <= h && h <= w);
+    scene.frames.forEach((f, n) => {
+      for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) {
+        const i = (y * f.width + x) * 4;
+        if (!f.data[i + 3]) continue;
+        for (const near of [0, s - 1]) {
+          const o = ((top + (y - box.y) * s + near) * w + left + (x - box.x) * s + near) * 3;
+          assert.ok([0, 1, 2].every((c) => frames[n]![o + c] === f.data[i + c]), `frame ${n}, dot ${x},${y}`);
+        }
+      }
+    });
+  }
 });
