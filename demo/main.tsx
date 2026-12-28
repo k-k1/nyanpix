@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { createRoot } from 'react-dom/client';
 import { COATS, EYE_COLORS, FURS, MOTIONS, decodeCat, encodeCat, randomCat, type Body, type CatSettings, type CoatId, type FurId, type MotionId } from '../src/index.ts';
 import { NyanPix } from '../src/react/NyanPix.tsx';
+import { Share } from './Share.tsx';
 
 type State = { coat: CoatId; fur: FurId; motion: MotionId; seed: number; speed: number; flip: boolean; width: number; eyes?: string; rightEye?: string; ear?: 'left' | 'right'; auto: boolean } & Body
 interface Hot { data?: Partial<State>; ready?(fn: (d: Partial<State>) => void): void; snapshot?(fn: () => State): void }
@@ -79,6 +80,7 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
   const [open, setOpen] = useState<Part[]>([]);
   const every = open.length === Object.keys(PARTS).length;
   const id = every ? 'f'.repeat(20) : encodeCat({ ...cat, ...wild(open) });
+  const own = encodeCat(cat); // this very cat, with nothing left to chance
   const badCode = () => t('That code does not work. Check it for typing mistakes', 'コードが正しくありません。打ち間違いがないか確かめてください');
   const [typed, setTyped] = useState(''), [note, setNote] = useState(() => (badLink ? badCode() : ''));
   // the address bar follows the cat, once it is not the one the page opened with
@@ -147,6 +149,7 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
             {open.length > 0 && <button onClick={() => restore(id)}>{t('Call a cat with this code', 'このコードで呼び出す')}</button>}</div>
           <form className="chips" onSubmit={(e: FormEvent) => { e.preventDefault(); restore(typed); }}><input id="code" aria-label={t('Call a cat from a code', 'コードから呼び出す')} placeholder={t('Paste a code', 'コードを貼りつけ')} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} /><button>{t('Call', '呼び出す')}</button></form>
           <p role="status">{note}</p></div></div>
+        <div className="row"><span>{t('Post it', '見せる')}</span><Share key={own} cat={{ ...cat, motion: showing as MotionId }} name={name} link={`${SITE}?cat=${own}`} t={t} /></div>
         <div className="row"><span><label htmlFor="speed">{t('Speed', 'はやさ')}</label></span><input id="speed" type="range" min="0.25" max="2" step="0.25" value={s.speed} onChange={(e) => patch({ speed: Number(e.target.value) })} /></div>
       </div></div>
       <section className="wrap"><h2>{t('Compare coats', '柄を見くらべる')}</h2><div className="grid">{coats.map((c) => (
