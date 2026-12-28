@@ -30,6 +30,7 @@ The price is that no frame is as refined as a hand-drawn one. Only the faces use
 - **Motions join up by themselves.** A pose is numbers, so any two can be blended. An interruption starts from the posture on screen. The length of the blend follows how far the body moves, and the feet step across instead of sliding (`transition`).
 - **Body type is separate from motion.** Motions are written for a long-tailed adult only, and `fitPose` adapts them.
 - **Auto mode is a table of habits.** `src/core/auto.ts` lists what a cat is likely to do next, with weights. Add new motions there too; forgetting is a type error.
+- **A roaming cat does not slide.** A motion that goes somewhere says how far with `travel(p)`, matched to its feet. `Roamer` (`src/core/roam.ts`) adds that up, passes the part of a pixel left over to the pose, and turns the cat by way of a front view, which looks the same mirrored.
 - **Nothing owns a clock.** `CatPlayer` is given the time, so it behaves the same under requestAnimationFrame, a game loop or a test.
 - **12 frames a second.** Smoother motion stops looking like pixel art. `fps` changes it.
 

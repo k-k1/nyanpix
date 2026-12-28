@@ -26,6 +26,24 @@ const HABITS: Record<MotionId, { times: readonly [number, number]; then: Partial
   pounce: { times: [1, 1], then: { run: 2, sit: 1, stand: 1, 'yanno-step': 1 } },
 };
 
+export interface AutoOptions {
+  /** motions it never chooses; at least one has to be left */
+  exclude?: readonly string[];
+  /** canvas units it can walk along (see `Roamer`): it goes places more often, and further the more there is */
+  span?: number;
+}
+
+/** The names, checked, and the motion to start from: `motion` itself unless it is one of them. */
+export function startWithout(motion: Motion, exclude: readonly string[] = []): Motion {
+  for (const id of exclude) if (!MOTIONS.has(id)) throw new Error(`nyanpix: unknown motion "${id}" to exclude. Known: ${[...MOTIONS.keys()].join(', ')}`);
+  if (!exclude.includes(motion.id)) return motion;
+  const first = [...MOTIONS.values()].find((m) => !exclude.includes(m.id));
+  if (!first) throw new Error('nyanpix: every motion is excluded, so the cat has nothing left to do');
+  return first;
+}
+
+/** With somewhere to go, a cat gets up and walks again after this many other motions. */
+const RESTLESS = 2;
 /** none of the last this-many motions is chosen again */
 const MEMORY = 4;
 
@@ -41,18 +59,32 @@ export class AutoCat {
   /** the latest motions, current one included */
   #recent: string[] = [];
 
-  constructor(player: CatPlayer, seed = 1) { this.#player = player; this.#random = rng(seed); }
+  #exclude: readonly string[];
+  /** see AutoOptions */
+  span: number;
 
-  /** Weighted choice among what this motion leads to, skipping anything done recently. */
-  #choose(current: Motion): Motion {
+  constructor(player: CatPlayer, seed = 1, { exclude = [], span = 0 }: AutoOptions = {}) {
+    startWithout(MOTIONS.get('sit')!, exclude); // for its checks
+    this.#player = player; this.#random = rng(seed); this.#exclude = exclude; this.span = span;
+  }
+
+  #goes(id: string) { return this.span > 0 && !!MOTIONS.get(id)?.travel; }
+
+  /** Weighted choice among what this motion leads to, skipping anything done recently. Nothing if there is no other motion. */
+  #choose(current: Motion): Motion | undefined {
+    const allowed = (id: string) => MOTIONS.has(id) && !this.#exclude.includes(id);
     const fresh = (options: Partial<Record<string, number>>) =>
-      Object.entries(options).filter(([id]) => MOTIONS.has(id) && !this.#recent.includes(id)) as [string, number][];
+      (Object.entries(options) as [string, number][]).filter(([id]) => allowed(id) && !(this.#goes(id) ? this.#recent.slice(-RESTLESS) : this.#recent).includes(id))
+        .map(([id, weight]): [string, number] => [id, this.#goes(id) ? weight * 2.5 : weight]);
     const follow = (id: string) => (HABITS as Record<string, { then: Partial<Record<string, number>> } | undefined>)[id]?.then ?? { [MOTIONS.get(id)?.next ?? 'sit']: 1 };
     const direct = current.id in HABITS ? follow(current.id) : { [current.next ?? 'sit']: 1 };
     let options = fresh(direct);
     // everything nearby was just done: look one step further, then anywhere
     if (!options.length) options = Object.keys(direct).flatMap((id) => fresh(follow(id)));
-    if (!options.length) options = [...MOTIONS.keys()].filter((id) => !this.#recent.includes(id)).map((id) => [id, 1]);
+    if (!options.length) options = [...MOTIONS.keys()].filter((id) => allowed(id) && !this.#recent.includes(id)).map((id) => [id, 1]);
+    // few motions left: the one done longest ago
+    if (!options.length) options = this.#recent.filter((id) => allowed(id) && id !== current.id).slice(0, 1).map((id) => [id, 1]);
+    if (!options.length) return undefined;
     let pick = this.#random() * options.reduce((sum, [, w]) => sum + w, 0);
     return MOTIONS.get((options.find(([, w]) => (pick -= w) < 0) ?? options[0]!)[0])!;
   }
@@ -61,7 +93,10 @@ export class AutoCat {
     const habit = HABITS[motion.id as MotionId] as (typeof HABITS)[MotionId] | undefined;
     this.#recent = [...this.#recent, motion.id].slice(-MEMORY);
     const [lo, hi] = habit?.times ?? [1, 1];
-    this.#until = start + motion.duration * (lo + Math.floor(this.#random() * (hi - lo + 1)));
+    let times = lo + Math.floor(this.#random() * (hi - lo + 1));
+    // on a strip, a good part of its length, but not for ever
+    if (this.#goes(motion.id) && motion.id !== 'pounce') times = Math.max(1, Math.round(Math.min((this.span * (0.3 + this.#random() * 0.6)) / motion.travel!(1), 9000 / motion.duration)));
+    this.#until = this.#exclude.includes(motion.id) ? start : start + motion.duration * times;
     this.#scheduled = motion;
   }
 
@@ -71,6 +106,7 @@ export class AutoCat {
     if (this.#until === undefined || this.#scheduled !== current) this.#schedule(current, now);
     if (now < this.#until!) return undefined;
     const next = this.#choose(current);
+    if (!next) { this.#schedule(current, now); return undefined; }
     this.#player.play(next, now);
     this.#schedule(next, now);
     return next;

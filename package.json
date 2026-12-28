@@ -1,6 +1,6 @@
 {
   "name": "nyanpix",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Procedural pixel-art cats: motions x coats x fur length, for React, canvas, terminal and PNG",
   "homepage": "https://k-k1.github.io/nyanpix/",

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { COATS, AutoCat, CatPlayer, decodeCat, encodeCat, parseCat, randomCat, rollCat, FURS, HEIGHT, MOTIONS, SIT, WIDTH, defineCoat, defineMotion, drawCat, renderFrame, resolveLook, type CoatId, type FurId, type Frame, type MotionId, type Pose } from '../src/index.ts';
+import { COATS, AutoCat, CatPlayer, decodeCat, encodeCat, parseCat, randomCat, rollCat, FURS, HEIGHT, MOTIONS, SIT, WIDTH, defineCoat, defineMotion, drawCat, renderFrame, resolveLook, type CatView, type CoatId, type FurId, type Frame, type MotionId, type Pose } from '../src/index.ts';
 import { paint } from '../src/core/coat.ts';
 import { encodePng, renderMotion, spriteSheet, toAnsi, upscale } from '../src/node/index.ts';
 
@@ -441,4 +441,93 @@ test('white coats keep a white belly, and some cats wear socks that do not match
   const cats = Array.from({ length: 60 }, (_, i) => reach(i + 1));
   const mismatched = cats.filter((c) => Math.max(...c) - Math.min(...c) >= 3).length;
   assert.ok(mismatched > 10 && mismatched < 50, `${mismatched} of 60 cats have odd socks`);
+});
+
+test('a roaming cat covers the strip, stays inside, turns without a jump and keeps its feet planted', async () => {
+  const { Roamer } = await import('../src/index.ts');
+  const span = 300, player = new CatPlayer('sit'), auto = new AutoCat(player, 5, { span, exclude: ['hiss', 'threaten'] }), roamer = new Roamer(player, span, { seed: 5 });
+  const step = 20, seen = new Set<string>();
+  let last = roamer.sample(0), low = span, high = 0, moving = 0, turns = 0;
+  for (let t = step; t < 900_000; t += step) {
+    auto.update(t);
+    const at = roamer.sample(t), id = player.motion.id;
+    seen.add(id);
+    assert.ok(at.x >= 0 && at.x <= span, `x ${at.x}`);
+    assert.ok(Math.abs(at.x - last.x) < 4, `moved ${at.x - last.x} in ${step} ms during ${id}`);
+    // where the cat's middle is on the strip, whichever way it faces
+    const chest = (p: typeof at) => p.x + (p.flip ? WIDTH - p.pose.chestX - p.pose.x : p.pose.chestX + p.pose.x);
+    assert.ok(Math.abs(chest(at) - chest(last)) < 5, `chest jumped ${chest(at) - chest(last)} during ${id} at ${t}`);
+    if (at.flip !== last.flip) { turns++; assert.ok(Math.abs(at.pose.chestX - WIDTH / 2) < 1.5, 'mirrored while seen from the side'); }
+    if (at.x !== last.x) moving++;
+    low = Math.min(low, at.x); high = Math.max(high, at.x); last = at;
+  }
+  assert.ok(low < 10 && high > span - 10, `covered ${low}..${high}`);
+  assert.ok(turns > 20, `${turns} turns`);
+  assert.ok(moving / (900_000 / step) > 0.2, `moving ${moving / (900_000 / step)} of the time`);
+  assert.ok(!seen.has('hiss') && !seen.has('threaten') && seen.size === MOTIONS.size - 2);
+
+  // walking in the open: a foot on the ground stays put on the strip
+  const walker = new CatPlayer('walk'), out = new Roamer(walker, 10_000, { seed: 1 });
+  let before: number | undefined, worst = 0;
+  for (let t = 0; t < 9000; t += 10) {
+    const { pose, x, flip } = out.sample(t);
+    if (Math.abs(pose.chestX - 41) > 0.01) { before = undefined; continue; } // turning
+    const foot = pose.fnY === 0 ? (flip ? x + WIDTH - pose.fnX : x + pose.fnX) : undefined;
+    if (foot !== undefined && before !== undefined) worst = Math.max(worst, Math.abs(foot - before));
+    before = foot;
+  }
+  assert.ok(worst < 0.05, `foot slid ${worst} per 10 ms`);
+});
+
+test('excluded motions are never chosen, however few are left', () => {
+  const play = (allowed: string[], ms = 120_000) => {
+    const exclude = [...MOTIONS.keys()].filter((id) => !allowed.includes(id)), player = new CatPlayer(allowed[0] as MotionId), auto = new AutoCat(player, 1, { exclude }), log = new Set<string>();
+    for (let t = 0; t < ms; t += 50) { auto.update(t); log.add(player.motion.id); }
+    return [...log].sort();
+  };
+  assert.deepEqual(play(['sleep']), ['sleep']);
+  assert.deepEqual(play(['groom', 'sit']), ['groom', 'sit']);
+  assert.deepEqual(play(['sit', 'walk', 'hunt']), ['hunt', 'sit', 'walk']);
+  // the motion on screen is excluded: it leaves at once
+  const player = new CatPlayer('sleep'), auto = new AutoCat(player, 1, { exclude: ['sleep'] });
+  assert.notEqual(auto.update(0)?.id ?? 'sleep', 'sleep');
+  assert.throws(() => new AutoCat(player, 1, { exclude: ['slep'] }), /slep.*Known/);
+  assert.throws(() => new AutoCat(player, 1, { exclude: [...MOTIONS.keys()] }), /nothing left/);
+});
+
+test('roam sets the width of the canvas, and turns auto on even for a code', async () => {
+  const { describe, withCode } = await import('../src/dom/mount.ts');
+  assert.deepEqual([describe({ roam: 600, scale: 2 }).width, describe({ roam: 600 }).width, describe({ roam: 100 }).width, describe({ roam: 480, width: 36, scale: 4 }).width], [300, 150, 72, 120]);
+  const code = encodeCat({ coat: 'calico', motion: 'walk' });
+  assert.equal(withCode<CatView>({ code, roam: 600 }).auto, true);
+  assert.equal(withCode<CatView>({ code, roam: 600, auto: false }).auto, false);
+  assert.equal(withCode<CatView>({ code }).auto, false);
+});
+
+test('an auto cat does something else each time it is mounted, unless autoSeed fixes the order', async () => {
+  const { mountCat } = await import('../src/dom/mount.ts');
+  const kept = { raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame, image: globalThis.ImageData, now: performance.now };
+  let next: ((t: number) => void) | undefined, now = 0;
+  globalThis.requestAnimationFrame = ((cb: (t: number) => void) => { next = cb; return 1; }) as typeof requestAnimationFrame;
+  globalThis.cancelAnimationFrame = (() => { next = undefined; }) as typeof cancelAnimationFrame;
+  globalThis.ImageData = class { } as unknown as typeof ImageData;
+  performance.now = () => now;
+  const watch = (view: CatView) => {
+    const log: string[] = [], canvas = { width: 0, height: 0, getContext: () => ({ putImageData() {}, clearRect() {} }) } as unknown as HTMLCanvasElement;
+    const all = { coat: 'white', width: 24, auto: true, fps: 5, speed: 5, ...view, onMotionChange: (id: string) => log.push(id) } as CatView, cat = mountCat(canvas, all);
+    for (let i = 0; i < 400; i++) {
+      if (i === 200) cat.update({ ...all, seed: 9 }); // new markings do not start the cat over
+      now += 200; next?.(now);
+    }
+    cat.destroy();
+    return log.join();
+  };
+  try {
+    for (const more of [{}, { roam: 600 }]) {
+      assert.equal(new Set(Array.from({ length: 4 }, () => watch(more))).size, 4);
+      assert.equal(watch({ ...more, autoSeed: 7 }), watch({ ...more, autoSeed: 7, seed: 5, coat: 'calico' }));
+    }
+  } finally {
+    globalThis.requestAnimationFrame = kept.raf; globalThis.cancelAnimationFrame = kept.caf; globalThis.ImageData = kept.image; performance.now = kept.now;
+  }
 });

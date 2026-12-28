@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { describe, mountCat, type CatView } from '../dom/mount.ts';
+import { FILL, describe, mountCat, type CatView } from '../dom/mount.ts';
 
 export type NyanPixProps = CatView & {
   className?: string;
@@ -28,7 +28,7 @@ export function NyanPix({ className, style, label, ...view }: NyanPixProps) {
     <canvas
       ref={canvas} width={width} height={height} className={className}
       {...(name ? { role: 'img', 'aria-label': name } : { 'aria-hidden': true })}
-      style={{ width: width * scale, height: height * scale, imageRendering: 'pixelated', ...style }}
+      style={{ width: width * scale, height: height * scale, imageRendering: 'pixelated', ...(view.roam === 'fill' ? FILL : {}), ...style }}
     />
   );
 }

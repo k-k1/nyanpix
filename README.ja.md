@@ -29,6 +29,7 @@ import { NyanPix } from 'nyanpix/react';
 
 <NyanPix coat="calico" fur="long" motion="yawn" />
 <NyanPix auto />                                             // 気まま: 自分で次の行動を選ぶ
+<NyanPix roam={600} />                                       // 600px の中を歩きまわる
 <NyanPix code="10d009000100204825" />                        // コードから再現
 <NyanPix coat="black" motion="hiss" loop={false} onMotionEnd={() => {}} />
 ```
@@ -45,7 +46,7 @@ import { encodePng, renderMotion } from 'nyanpix/node';             // 透過 PN
 HTML に次の `<script>` を加えるだけでいつでも猫を差し込めます。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.2.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.3.0"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
@@ -62,9 +63,28 @@ npm でインストールして `<nyan-pix>` を使うときは、`import 'nyanp
 
 `auto` を付けると、猫が自分でしぐさを選んで動き続けます（毛づくろい → あくび → ゴロゴロ → ねむる、など）。直近 4 回のしぐさは選びません。
 
-同じ `seed` を指定すると、いつ表示しても同じ模様で、同じ順番に動きます。省略すると 1 になるので、何匹か並べるときは別々の番号か "random" を指定してください。
+動く順番は、表示するたびに変わります。いつも同じ順番にしたいときは、`autoSeed={7}`（HTML では `auto-seed="7"`）のように番号を指定してください。`seed` は模様だけを決めます。
 
 しぐさが切り替わると、`onMotionChange(id)` イベントで受信できます。`<nyan-pix auto>` では `motionchange` イベントです。React や canvas を使わないときは、`AutoCat` と `CatPlayer` を直接使います。
+
+させたくないしぐさは `exclude` に並べます。`exclude={['hiss', 'threaten']}`、HTML では `<nyan-pix auto exclude="hiss threaten">` です。全部を除外することはできません。
+
+## 歩きまわる
+
+`roam` で横幅を決めると、猫がその中を歩いたり、走ったり、忍び足で進んだり、飛びかかったりします。途中でほかのしぐさもして、端まで来たら振り返ります。
+
+```tsx
+<NyanPix roam={600} scale={2} />                       // 画面上で 600px の幅
+<NyanPix roam="fill" scale={2} exclude={['sleep']} />  // 置いた場所の幅いっぱい。眠らない
+```
+
+```html
+<nyan-pix roam="fill" scale="2" exclude="sleep hiss"></nyan-pix>
+```
+
+`roam` を付けると、自動で気ままになります。歩くしぐさは、直近 4 回に入っていてもまた選ばれることがあります。
+`auto={false}`（HTML では `auto="false"`）を付けると 1 つのしぐさだけを続けるので、`motion="walk"` なら行ったり来たりします。
+`roam` と `exclude` はコードに入らないので、`code` と並べて指定してください。canvas を使わないときは、姿勢・位置・向きを返す `Roamer` を使います。
 
 ## 体つき
 

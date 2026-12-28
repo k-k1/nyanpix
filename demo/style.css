@@ -49,3 +49,5 @@ pre{overflow-x:auto;background:var(--soft);padding:16px;border-radius:4px;margin
 .clip{display:flex;flex-wrap:wrap;gap:16px}.clip>div{flex:1 1 260px}.clip p{margin:0 0 8px}.clip .hint{margin:8px 0 0}
 .clip img,.clip video{width:min(100%,270px);height:auto;align-self:flex-start;border-radius:4px;border:3px solid var(--pick);image-rendering:pixelated}
 #title{width:min(100%,420px)}
+.strip{display:flex;overflow:hidden;border-radius:4px;background:linear-gradient(var(--wall) 0 72%,var(--floor) 72%)}
+.use .row button{background:var(--soft)}.use .row button:hover{background:var(--wall)}.use .row button[aria-pressed=true]{background:var(--pick)}

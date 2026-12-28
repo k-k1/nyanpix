@@ -8,4 +8,5 @@ export { FURS, type Fur, type FurId } from './core/shape.ts';
 export { decodeCat, encodeCat, parseCat, randomCat, rollCat, type CatSettings, type DecodedCat } from './core/code.ts';
 export { mountCat, type CatView } from './dom/mount.ts';
 export type { Body } from './core/body.ts';
-export { AutoCat } from './core/auto.ts';
+export { AutoCat, type AutoOptions } from './core/auto.ts';
+export { Roamer, onPixels, type Place } from './core/roam.ts';

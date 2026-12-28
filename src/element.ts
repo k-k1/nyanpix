@@ -2,18 +2,19 @@ import type { Body } from './core/body.ts';
 import type { CoatId } from './core/coats.ts';
 import type { MotionId } from './core/motions.ts';
 import type { FurId } from './core/shape.ts';
-import { describe, mountCat, type CatView } from './dom/mount.ts';
+import { FILL, describe, mountCat, type CatView } from './dom/mount.ts';
 
-const TEXT = ['code', 'coat', 'fur', 'motion', 'eyes', 'outline', 'sakura-ear', 'tail', 'ears', 'age'], NUMBER = ['seed', 'width', 'scale', 'speed', 'fps'], FLAG = ['flip', 'paused', 'once', 'no-effects', 'auto'];
+const TEXT = ['code', 'coat', 'fur', 'motion', 'eyes', 'outline', 'sakura-ear', 'tail', 'ears', 'age', 'exclude', 'roam'], NUMBER = ['seed', 'width', 'scale', 'speed', 'fps', 'auto-seed'], FLAG = ['flip', 'paused', 'once', 'no-effects', 'auto'];
 
 // lets the module load during server rendering, where there is no HTMLElement
 const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 
 /**
  * <nyan-pix coat="calico" motion="yawn"></nyan-pix>
- * Attributes: code coat fur motion seed eyes outline ("none" removes it) width scale speed fps sakura-ear tail ears age flip paused once no-effects auto.
+ * Attributes: code coat fur motion seed eyes outline ("none" removes it) width scale speed fps sakura-ear tail ears age flip paused once no-effects auto auto-seed roam exclude.
  * eyes takes one colour, or two for odd eyes: "left right". sakura-ear is "left" or "right".
  * coat fur motion seed eyes tail ears age sakura-ear also take "random"; currentCode is the code of the cat that came out.
+ * roam is the room to walk around in, in CSS pixels, or "fill" for all the width there is; it turns auto on (auto="false" keeps one motion). exclude lists motions auto never picks: "hiss threaten".
  * With `once`, fires "motionend" when the motion is over. aria-label overrides the default name.
  */
 export class NyanPixElement extends Base {
@@ -37,7 +38,8 @@ export class NyanPixElement extends Base {
       tail, ears, age, sakuraEar: text('sakura-ear') as CatView['sakuraEar'],
       outline: outline === 'none' ? null : outline, seed: text('seed') === 'random' ? 'random' : num('seed'), width: num('width'), scale: num('scale'), speed: num('speed'), fps: num('fps'),
       flip: this.hasAttribute('flip') || undefined, effects: this.hasAttribute('no-effects') ? false : undefined,
-      auto: this.hasAttribute('auto') || undefined,
+      auto: this.hasAttribute('auto') ? text('auto') !== 'false' : undefined,
+      autoSeed: num('auto-seed'), roam: this.getAttribute('roam')?.trim() === 'fill' ? 'fill' : num('roam'), exclude: text('exclude')?.split(/[\s,]+/) as CatView['exclude'],
       onMotionChange: (id) => this.dispatchEvent(new CustomEvent('motionchange', { detail: id })),
       paused: this.hasAttribute('paused'), loop: !this.hasAttribute('once'),
       onMotionEnd: () => this.dispatchEvent(new Event('motionend')),
@@ -47,6 +49,7 @@ export class NyanPixElement extends Base {
   #apply() {
     const view = this.#view(), info = describe(view), scale = view.scale && view.scale > 0 ? view.scale : 4, canvas = this.#canvas!;
     canvas.style.cssText = `display:block;width:${info.width * scale}px;height:${info.height * scale}px;max-width:100%;object-fit:contain;image-rendering:pixelated`;
+    if (view.roam === 'fill') Object.assign(canvas.style, FILL);
     const name = this.getAttribute('aria-label') ?? info.label;
     if (name) {
       canvas.removeAttribute('aria-hidden');
@@ -65,7 +68,7 @@ export class NyanPixElement extends Base {
   connectedCallback() {
     if (!this.#canvas) {
       const root = this.attachShadow({ mode: 'open' }), style = document.createElement('style');
-      style.textContent = ':host{display:inline-block}:host([hidden]){display:none}';
+      style.textContent = ':host{display:inline-block}:host([roam=fill]){display:block}:host([hidden]){display:none}';
       root.append(style, (this.#canvas = document.createElement('canvas')));
     }
     this.#apply();

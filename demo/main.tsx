@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { COATS, EYE_COLORS, FURS, MOTIONS, decodeCat, encodeCat, randomCat, type Body, type CatSettings, type CoatId, type FurId, type MotionId } from '../src/index.ts';
+import { COATS, EYE_COLORS, FURS, MOTIONS, decodeCat, encodeCat, randomCat, type Body, type CatSettings, type CatView, type CoatId, type FurId, type MotionId } from '../src/index.ts';
 import { NyanPix } from '../src/react/NyanPix.tsx';
 import { Share, type Caption } from './Share.tsx';
 
@@ -58,6 +58,31 @@ const fromCode = (code: string): Partial<State> => {
 };
 const wild = (parts: Part[]): Partial<CatSettings> => Object.fromEntries(parts.flatMap((p) => (p === 'body' ? ['tail', 'ears', 'age'] : [p])).map((k) => [k, 'random']));
 
+const ROOMS = [320, 640, 'fill'] as const;
+function Stroll({ lang, cat, id, t, onSeen }: { lang: Lang; cat: CatView; id: string; onSeen(seen: boolean): void; t(en: string, ja: string): string }) {
+  const [room, setRoom] = useState<(typeof ROOMS)[number]>('fill'), [dots, setDots] = useState(2), [out, setOut] = useState<MotionId[]>([]);
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([e]) => onSeen(e!.isIntersecting));
+    seen.observe(strip.current!);
+    return () => seen.disconnect();
+  }, [onSeen]);
+  const all = [...MOTIONS.values()] as { id: MotionId; label: Text }[];
+  const no = out.length ? ` exclude="${out.join(' ')}"` : '', size = dots === 4 ? '' : dots;
+  return <section className="wrap use"><h2>{t('Let it walk around', '歩きまわらせる')}</h2>
+    <p>{t('Give the cat a width and it walks, runs and naps in there as it likes. It turns around at the ends.', '横幅を決めると、その中を猫が好きに歩いたり、走ったり、眠ったりします。端まで来たら振り返ります。')}</p>
+    <div className="strip" ref={strip}><NyanPix {...cat} auto={undefined} motion={undefined} flip={undefined} width={undefined} roam={room} scale={dots} exclude={out} label={t('A cat walking around', '歩きまわる猫')} /></div>
+    <div className="row"><span>{t('Width', '横幅')}</span><div className="chips">{ROOMS.map((r) => <button key={r} aria-pressed={r === room} onClick={() => setRoom(r)}>{r === 'fill' ? t('All there is', 'いっぱい') : `${r}px`}</button>)}</div></div>
+    <div className="row"><span>{t('Cat size', '猫の大きさ')}</span><div className="chips">{[1, 2, 3, 4].map((d) => <button key={d} aria-pressed={d === dots} onClick={() => setDots(d)}>{t(`${d}×`, `${d}倍`)}</button>)}</div></div>
+    <div className="row"><span>{t('Leave out', 'やらない')}</span><div className="chips">{all.map((m) => <button key={m.id} aria-pressed={out.includes(m.id)} disabled={!out.includes(m.id) && out.length === all.length - 1}
+      onClick={() => setOut(out.includes(m.id) ? out.filter((x) => x !== m.id) : [...out, m.id])}>{m.label[lang]}</button>)}</div></div>
+    <Snippet lang={lang} title={t('Any web page', 'ふつうの Web ページ')} code={`<script src="https://cdn.jsdelivr.net/npm/nyanpix@${NYANPIX_VERSION}"></script>\n<nyan-pix code="${id}" roam="${room}"${size && ` scale="${size}"`}${no}></nyan-pix>`}
+      how={t('Paste these two lines where the cat should walk.', '猫を歩かせたい場所に、この 2 行を貼りつけます。')} />
+    <Snippet lang={lang} title="React" code={`import { NyanPix } from 'nyanpix/react';\n\n<NyanPix code="${id}" roam=${room === 'fill' ? '"fill"' : `{${room}}`}${size && ` scale={${size}}`}${out.length ? ` exclude={[${out.map((m) => `'${m}'`).join(', ')}]}` : ''} />`}
+      how={<code>npm install nyanpix</code>} />
+  </section>;
+}
+
 function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
   const [s, set] = useState<State>({ coat: 'calico', fur: 'short', motion: 'sit', auto: true, seed: 1, speed: 1, flip: false, width: 72, tail: 'long', ears: 'upright', age: 'adult', ...saved });
   const patch = (p: Partial<State>) => set((old) => ({ ...old, ...p }));
@@ -101,7 +126,7 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
   const lines = [t(`${COATS.get(s.coat)!.label.en}, ${FUR_LABEL[s.fur].en.toLowerCase()} fur`, `${COATS.get(s.coat)!.label.ja}・${FUR_LABEL[s.fur].ja}`), t(MOTIONS.get(showing)!.label.en, `「${MOTIONS.get(showing)!.label.ja}」`)];
   const name = lines.join(t(': ', ''));
   // once the top of the window reaches the cat, the same canvas moves to a small window at the top right
-  const slot = useRef<HTMLDivElement>(null), [pinned, setPinned] = useState(false);
+  const slot = useRef<HTMLDivElement>(null), [pinned, setPinned] = useState(false), [strolling, setStrolling] = useState(false); // two of the same cat would get in each other's way
   useEffect(() => {
     const seen = new IntersectionObserver(([e]) => setPinned(e!.intersectionRatio < 0.8 && e!.boundingClientRect.top < 0), { threshold: 0.8 });
     seen.observe(slot.current!);
@@ -115,7 +140,7 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
           <nav>{(['en', 'ja'] as const).map((l) => <button key={l} lang={l} aria-pressed={l === lang} onClick={() => speak(l)}>{l === 'ja' ? '日本語' : 'English'}</button>)}<a href={REPO}>GitHub</a></nav>
           <p className="name">{name}</p></header>
         <div className="slot" ref={slot}>
-          <div className={`room${zoom ? '' : ' full'}${pinned ? ' pinned' : ''}`}><NyanPix {...cat} onMotionChange={setDoing} scale={zoom || 648 / s.width} /></div>
+          <div className={`room${zoom ? '' : ' full'}${pinned && !strolling ? ' pinned' : ''}`}><NyanPix {...cat} onMotionChange={setDoing} scale={zoom || 648 / s.width} /></div>
         </div>
       </div></div>
       <div className="panel"><div className="wrap">
@@ -158,6 +183,7 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
         <button key={c.id} aria-pressed={c.id === s.coat} onClick={() => patch({ coat: c.id as CoatId })}>
           <NyanPix coat={c} fur={s.fur} seed={s.seed} motion="sit" scale={2} fps={4} label="" />{c.label[lang]}
         </button>))}</div></section>
+      <Stroll lang={lang} cat={cat} id={id} t={t} onSeen={setStrolling} />
       <section className="wrap use"><h2>{t('Put this cat on your page', 'サイトに猫を置く')}</h2>
         <p>{t('The long number is this cat. Change the cat above and the code below changes with it.', '長い数字がこの猫を表しています。上で猫を変えると、下のコードも変わります。')}</p>
         <Snippet lang={lang} title={t('Any web page', 'ふつうの Web ページ')} code={`<script src="https://cdn.jsdelivr.net/npm/nyanpix@${NYANPIX_VERSION}"></script>\n<nyan-pix code="${id}"></nyan-pix>`}

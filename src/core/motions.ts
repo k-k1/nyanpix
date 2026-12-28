@@ -9,6 +9,8 @@ export interface Motion {
   pose(p: number): Pose;
   /** where to go after playing once; default 'sit' */
   next?: string;
+  /** how far forward the cat gets by p, when it has somewhere to go (`Roamer`); travel(0) is 0 and travel(1) one whole cycle */
+  travel?(p: number): number;
 }
 export const defineMotion = <const T extends Motion>(motion: T): T => motion;
 
@@ -29,6 +31,10 @@ const stride = (p: number, reach: number, lift: number) => {
   const s = (k - 0.6) / 0.4;
   return { dx: reach * (2 * s - 1), h: Math.sin(s * Math.PI) * lift };
 };
+/** A planted foot slides back over `2 * reach` in 60% of a cycle; going forward at that pace keeps it in place. */
+const pace = (reach: number) => (2 * reach) / 0.6;
+/** 0 before a, 1 after b */
+const ramp = (p: number, a: number, b: number) => smooth(Math.min(1, Math.max(0, (p - a) / (b - a))));
 
 const ARCHED: Pose = {
   ...STAND, hipX: 27, hipY: 37, chestX: 42, chestY: 37, hipR: 6, chestR: 5.8, arch: 7.5, headX: 8, headY: -5, puff: 1, ear: 0.75,
@@ -58,7 +64,7 @@ const list = [
     }),
   }),
   defineMotion({
-    id: 'walk', label: { ja: '歩く', en: 'Walk' }, duration: 900, next: 'stand',
+    id: 'walk', label: { ja: '歩く', en: 'Walk' }, duration: 900, next: 'stand', travel: (p) => p * pace(5),
     pose: (p) => {
       const [hn, fn, hf, ff] = [0, 0.25, 0.5, 0.75].map((o) => stride(p + o, 5, 3)) as [Foot, Foot, Foot, Foot];
       return {
@@ -73,7 +79,7 @@ const list = [
     pose: (p) => ({ ...STAND, chestY: STAND.chestY + wave(p, 2) * 0.3, tailC: -60 + wave(p) * 35, eyes: between(p, 0.5, 0.55) ? 'closed' : 'open' }),
   }),
   defineMotion({
-    id: 'run', label: { ja: '走る', en: 'Run' }, duration: 460, next: 'stand',
+    id: 'run', label: { ja: '走る', en: 'Run' }, duration: 460, next: 'stand', travel: (p) => p * 42,
     pose: (p) => {
       const ext = Math.cos(TAU * p); // 1 = stretched out, -1 = gathered
       return {
@@ -215,7 +221,7 @@ const list = [
     },
   }),
   defineMotion({
-    id: 'sneak', label: { ja: '忍び足', en: 'Sneak' }, duration: 3400, next: 'stand',
+    id: 'sneak', label: { ja: '忍び足', en: 'Sneak' }, duration: 3400, next: 'stand', travel: (p) => (p - wave(p, 2) * 0.075) * pace(5),
     // slow steps with two frozen, nervous moments per cycle
     pose: (p) => {
       const q = p - wave(p, 2) * 0.075, still = (1 + Math.cos(TAU * p * 2)) / 2;
@@ -252,6 +258,8 @@ const list = [
   }),
   defineMotion({
     id: 'pounce', label: { ja: '飛びかかり', en: 'Pounce' }, duration: 2800, next: 'stand',
+    // a longer leap, and then no creeping back to the start: that takes up the 9 units the pose gives back
+    travel: (p) => 14 * ramp(p, 0.42, 0.61) + 4.5 * ramp(p, 0.81, 0.91) + 4.5 * ramp(p, 0.91, 1),
     pose: (p) => {
       const ready: Pose = { ...STALK, x: -4, tailL: 11 };
       const coil = { x: -5, hipY: 44.5, chestY: 45.5, chestX: 41, hnX: 26, hfX: 30, arch: 2, ear: 0.3, tailA: 170, tailC: -15 } as const;

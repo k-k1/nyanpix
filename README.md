@@ -29,6 +29,7 @@ import { NyanPix } from 'nyanpix/react';
 
 <NyanPix coat="calico" fur="long" motion="yawn" />
 <NyanPix auto />                                             // the cat decides what to do next
+<NyanPix roam={600} />                                       // ... and walks around in 600 px
 <NyanPix code="10d009000100204825" />                        // rebuild a cat from its code
 <NyanPix coat="black" motion="hiss" loop={false} onMotionEnd={() => {}} />
 ```
@@ -45,7 +46,7 @@ It is plain ESM with type definitions, so Vite and other bundlers need no plugin
 Add this `<script>` to any page and drop in a cat.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.2.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/nyanpix@0.3.0"></script>
 <nyan-pix coat="buchi" motion="yanno-step" seed="42"></nyan-pix>
 ```
 
@@ -62,9 +63,27 @@ Clone this repository and run `node examples/export.ts <coat> <motion>` to make 
 
 With `auto` the cat picks its own motions and moves smoothly between them (groom → yawn → purr → sleep, and so on). It never picks any of its last 4 motions.
 
-With the same `seed`, a cat always has the same markings and does things in the same order. The default is 1, so give several cats different seeds, or `"random"`.
+The order is different every time the cat appears. For the same order every time, give a number: `autoSeed={7}`, or `auto-seed="7"` in HTML. `seed` only decides the markings.
 
 Listen with `onMotionChange(id)`, or the `motionchange` event on `<nyan-pix auto>`. Without React or a canvas, use `AutoCat` and `CatPlayer` directly.
+
+`exclude` lists motions the cat never picks: `exclude={['hiss', 'threaten']}`, or `<nyan-pix auto exclude="hiss threaten">`. At least one motion has to be left.
+
+## Walking around
+
+Give the cat some room with `roam` and it walks, runs, sneaks and pounces along it, stops to do other things, and turns around at the ends.
+
+```tsx
+<NyanPix roam={600} scale={2} />                     // 600 CSS pixels wide
+<NyanPix roam="fill" scale={2} exclude={['sleep']} />  // all the width of its container, and it never sleeps
+```
+
+```html
+<nyan-pix roam="fill" scale="2" exclude="sleep hiss"></nyan-pix>
+```
+
+`roam` turns on auto mode; walking may come up again within the last 4 motions. With `auto={false}` (`auto="false"` in HTML) the cat keeps to one motion, so `motion="walk"` paces back and forth.
+Cat codes do not hold `roam` or `exclude`; set them next to `code`. Without a canvas, use `Roamer`, which gives the pose, the position and the direction.
 
 ## Body
 

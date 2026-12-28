@@ -59,6 +59,11 @@ export class CatPlayer {
 
   constructor(motion?: MotionId | Motion) { this.#motion = resolveMotion(motion); }
   get motion(): Motion { return this.#motion; }
+  /** When the motion started, how many cycles it has done, and how far (0..1) the blend into it has come. */
+  progress(now: number): { started: number; cycles: number; settled: number } {
+    const t = Math.max(0, now - this.#start), cycles = t / this.#motion.duration;
+    return { started: this.#start, cycles: this.#loop ? cycles : Math.min(cycles, 1), settled: this.#from && t < this.#fade ? t / this.#fade : 1 };
+  }
 
   play(motion: MotionId | Motion, now: number, { loop = true, fade, onEnd }: PlayOptions = {}): void {
     const next = resolveMotion(motion);
