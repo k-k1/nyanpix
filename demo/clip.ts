@@ -53,7 +53,7 @@ export function wrapTitle(text: string, room: number, wide: (text: string) => nu
 const FONT = '16px DotGothic16', HASHTAG = '#nyanpix';
 const brush = (canvas: HTMLCanvasElement) => {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.font = `${FONT}, monospace`; ctx.textBaseline = 'top';
+  ctx.font = `${FONT}, monospace`;
   return { ctx, wide: (text: string) => Math.floor(ctx.measureText(text).width) };
 };
 
@@ -67,27 +67,57 @@ export async function fitWords(title: string | readonly string[]): Promise<Words
   return lines.join('').replaceAll(' ', '') === title.replaceAll(' ', '') ? { lines, dot: 3 } : { lines: wrapTitle(title, small, wide), dot: 2 };
 }
 
-/** The words as hard-edged dots, one pixel each, to stretch over the scene. */
-export function drawWords({ lines, dot }: Words, scene: Scene): HTMLCanvasElement {
-  const canvas = document.createElement('canvas'), INK = [51, 26, 44], WHITE = [255, 255, 255];
-  canvas.width = Math.ceil(scene.width / dot); canvas.height = Math.ceil(scene.height / dot);
-  const { ctx, wide } = brush(canvas);
-  // one letter at a time; the font sets some strokes on half dots, and the quarter keeps those from filling two
-  const write = (text: string, x: number, y: number) => { for (const c of letters(text)) { ctx.fillText(c, Math.round(x) + 0.25, y); x += ctx.measureText(c).width; } };
-  const left = Math.max(0, Math.min(MARGIN, ...lines.map((line) => Math.floor((canvas.width - wide(line)) / 2)))); // the longest names need the margin
-  ctx.fillStyle = `rgb(${INK})`;
-  lines.forEach((line, i) => write(line, left, MARGIN + i * LINE));
-  ctx.fillStyle = `rgb(${WHITE})`;
-  write(HASHTAG, canvas.width - MARGIN - wide(HASHTAG), canvas.height - TAG + 3);
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height), d = image.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const ink = i < d.length / 2 ? INK : WHITE;
-    if (d[i + 3]! < 128) d.fill(0, i, i + 4);
-    // only emoji have colours of their own: few enough of them to leave the cat its share of the GIF's 256
-    else d.set([...(ink.every((v, c) => Math.abs(v - d[i + c]!) < 12) ? ink : ink.map((_, c) => (d[i + c]! & 0xc0) + 0x20)), 255], i);
+/**
+ * One letter as font dots, `put` once per dot. Browsers fill 16px letters differently: strokes that sit on half dots
+ * come out double on one system and vanish on another. So the letter is drawn eight times larger, where that no longer
+ * matters, and read back dot by dot, starting from where its own edges say the dots begin.
+ */
+const ZOOM = 8, TALL = 20, BASE = 16; // dots: the height of the sheet, and the baseline in it
+function readLetter(c: string, across: number, put: (x: number, y: number, rgb: number[]) => void): void {
+  const canvas = document.createElement('canvas'), w = (across + 3) * ZOOM, h = (TALL + 1) * ZOOM;
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.font = `${16 * ZOOM}px DotGothic16, monospace`; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(c, ZOOM, BASE * ZOOM);
+  const d = ctx.getImageData(0, 0, w, h).data, a = (x: number, y: number) => d[(y * w + x) * 4 + 3]!;
+  const across8 = new Array<number>(ZOOM).fill(0), down8 = new Array<number>(ZOOM).fill(0);
+  for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) { across8[x % ZOOM]! += Math.abs(a(x, y) - a(x - 1, y)); down8[y % ZOOM]! += Math.abs(a(x, y) - a(x, y - 1)); }
+  // half a dot goes the same way for every letter; one or two pixels short of a whole dot is rounding, not a shift
+  const start = (edges: number[]) => { const at = edges.indexOf(Math.max(...edges)); return at > ZOOM - 3 ? at - ZOOM : at; };
+  const ox = start(across8), oy = start(down8);
+  for (let y = 0; y < TALL; y++) for (let x = 0; x < across + 2; x++) {
+    let cover = 0;
+    const rgb = [0, 0, 0];
+    for (let v = 0; v < ZOOM; v++) for (let u = 0; u < ZOOM; u++) {
+      const px = x * ZOOM + ox + u, py = y * ZOOM + oy + v;
+      if (px < 0 || py < 0 || px >= w || py >= h) continue;
+      const i = (py * w + px) * 4, alpha = d[i + 3]!;
+      cover += alpha;
+      for (let k = 0; k < 3; k++) rgb[k]! += d[i + k]! * alpha;
+    }
+    if (cover >= 127.5 * ZOOM * ZOOM) put(x - 1, y - BASE, rgb.map((v) => v / cover));
   }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
+}
+
+/** The words as hard-edged dots, one pixel each, to stretch over the scene. */
+export function drawWords({ lines, dot }: Words, scene: Scene): Frame {
+  const width = Math.ceil(scene.width / dot), height = Math.ceil(scene.height / dot), data = new Uint8ClampedArray(width * height * 4);
+  const { ctx, wide } = brush(document.createElement('canvas'));
+  const write = (text: string, x: number, base: number, ink: number[]) => {
+    for (const c of letters(text)) {
+      const across = ctx.measureText(c).width, left = Math.round(x);
+      readLetter(c, Math.ceil(across), (dx, dy, rgb) => {
+        if (left + dx < 0 || left + dx >= width || base + dy < 0 || base + dy >= height) return;
+        // letters are drawn in black; only emoji have colours of their own, few enough to leave the cat its share of the GIF's 256
+        data.set([...(rgb.every((v) => v < 12) ? ink : rgb.map((v) => (v & 0xc0) + 0x20)), 255], ((base + dy) * width + left + dx) * 4);
+      });
+      x += across;
+    }
+  };
+  const left = Math.max(0, Math.min(MARGIN, ...lines.map((line) => Math.floor((width - wide(line)) / 2)))); // the longest names need the margin
+  lines.forEach((line, i) => write(line, left, MARGIN + 14 + i * LINE, [51, 26, 44]));
+  write(HASHTAG, width - MARGIN - wide(HASHTAG), height - TAG + 17, [255, 255, 255]);
+  return { width, height, data };
 }
 
 /** LZW as GIF wants it: codes grow from 9 to 12 bits, then the table starts over. */
@@ -154,13 +184,15 @@ export function encodeGif(scene: Scene, over?: Frame): Uint8Array<ArrayBuffer> {
 
 const VIDEO = SIZE * 2, SHORTEST = 4; // seconds; Instagram wants at least 3
 /** Takes a square scene. Loaded only when asked for. Throws where the browser has no H.264 encoder. */
-export async function encodeMp4({ frames, box, scale, left, top, floor }: Scene, over?: HTMLCanvasElement): Promise<ArrayBuffer> {
+export async function encodeMp4({ frames, box, scale, left, top, floor }: Scene, over?: Frame): Promise<ArrayBuffer> {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, canEncodeVideo } = await import('mediabunny');
   if (!(await canEncodeVideo('avc', { width: VIDEO, height: VIDEO }))) throw new Error('no H.264 encoder');
   const canvas = document.createElement('canvas'), small = document.createElement('canvas');
   canvas.width = canvas.height = VIDEO;
   const ctx = canvas.getContext('2d')!, { width, height } = frames[0]!;
   small.width = width; small.height = height;
+  const words = document.createElement('canvas');
+  if (over) { words.width = over.width; words.height = over.height; words.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(over.data), over.width, over.height), 0, 0); }
   ctx.scale(VIDEO / SIZE, VIDEO / SIZE);
   ctx.imageSmoothingEnabled = false;
   const target = new BufferTarget(), output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
@@ -173,7 +205,7 @@ export async function encodeMp4({ frames, box, scale, left, top, floor }: Scene,
     ctx.fillStyle = `rgb(${WALL.slice(0, 3)})`; ctx.fillRect(0, 0, SIZE, SIZE);
     ctx.fillStyle = `rgb(${FLOOR.slice(0, 3)})`; ctx.fillRect(0, floor, SIZE, SIZE - floor);
     ctx.drawImage(small, box.x, box.y, box.w, box.h, left, top, box.w * scale, box.h * scale);
-    if (over) ctx.drawImage(over, 0, 0, SIZE, SIZE);
+    if (over) ctx.drawImage(words, 0, 0, SIZE, SIZE);
     await source.add(i * step, step);
   }
   await output.finalize();

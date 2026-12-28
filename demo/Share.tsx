@@ -14,7 +14,7 @@ export function Share({ cat, code, name, lines, caption, onCaption, link, t }: {
     try {
       const own = text.trim(), words = on ? await fitWords(own || lines) : undefined, scene = makeScene(cat, words, kind === 'mp4');
       const over = words && drawWords(words, scene);
-      const file = kind === 'gif' ? new File([encodeGif(scene, over?.getContext('2d')!.getImageData(0, 0, over.width, over.height))], `nyanpix-${code}.gif`, { type: 'image/gif' }) : new File([await encodeMp4(scene, over)], `nyanpix-${code}.mp4`, { type: 'video/mp4' });
+      const file = kind === 'gif' ? new File([encodeGif(scene, over)], `nyanpix-${code}.gif`, { type: 'image/gif' }) : new File([await encodeMp4(scene, over)], `nyanpix-${code}.mp4`, { type: 'video/mp4' });
       setClip({ file, url: URL.createObjectURL(file), title: (on && own) || name, words: own });
       setState('idle');
     } catch (e) { console.warn(e); setState(kind === 'mp4' ? 'no-video' : 'failed'); }
