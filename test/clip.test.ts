@@ -31,6 +31,15 @@ function decode(g: Uint8Array) {
   }
 }
 
+test('text laid over the GIF covers the cat only where it has dots', () => {
+  const frames = clipFrames({ coat: 'black', motion: 'run' }), side = frames[0]!.width, over = { width: 2, height: 2, data: new Uint8ClampedArray(16) };
+  over.data.set([1, 2, 3, 255], 4); // the top right quarter
+  const read = decode(encodeGif(frames, 1, over)).frames[0]!, at = (x: number, y: number) => read.slice((y * side + x) * 3, (y * side + x) * 3 + 3);
+  assert.deepEqual(at(side - 1, 0), [1, 2, 3]);
+  assert.deepEqual(at(0, 0), [...frames[0]!.data.subarray(0, 3)]);
+  assert.deepEqual(at(side - 1, side - 1), [...frames[0]!.data.subarray(-4, -1)]);
+});
+
 test('the GIF from the gallery holds exactly the frames that were drawn', () => {
   const frames = clipFrames({ coat: 'calico', fur: 'long', motion: 'run' }), scale = 2, { w, frames: read } = decode(encodeGif(frames, scale));
   assert.equal(w, frames[0]!.width * scale);

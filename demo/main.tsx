@@ -97,7 +97,8 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
     } catch { setNote(badCode()); }
   };
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => setNote(t('Copied', 'コピーしました')), () => setNote(t(`Could not copy. Here it is: ${text}`, `コピーできませんでした。こちらを選択してコピーしてください: ${text}`)));
-  const name = t(`${COATS.get(s.coat)!.label.en}, ${FUR_LABEL[s.fur].en.toLowerCase()} fur: ${MOTIONS.get(showing)!.label.en}`, `${COATS.get(s.coat)!.label.ja}・${FUR_LABEL[s.fur].ja}「${MOTIONS.get(showing)!.label.ja}」`);
+  const lines = [t(`${COATS.get(s.coat)!.label.en}, ${FUR_LABEL[s.fur].en.toLowerCase()} fur`, `${COATS.get(s.coat)!.label.ja}・${FUR_LABEL[s.fur].ja}`), t(MOTIONS.get(showing)!.label.en, `「${MOTIONS.get(showing)!.label.ja}」`)];
+  const name = lines.join(t(': ', ''));
   // once the top of the window reaches the cat, the same canvas moves to a small window at the top right
   const slot = useRef<HTMLDivElement>(null), [pinned, setPinned] = useState(false);
   useEffect(() => {
@@ -149,7 +150,7 @@ function App({ saved, badLink }: { saved: Partial<State>; badLink: boolean }) {
             {open.length > 0 && <button onClick={() => restore(id)}>{t('Call a cat with this code', 'このコードで呼び出す')}</button>}</div>
           <form className="chips" onSubmit={(e: FormEvent) => { e.preventDefault(); restore(typed); }}><input id="code" aria-label={t('Call a cat from a code', 'コードから呼び出す')} placeholder={t('Paste a code', 'コードを貼りつけ')} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} /><button>{t('Call', '呼び出す')}</button></form>
           <p role="status">{note}</p></div></div>
-        <div className="row"><span>{t('Post it', '見せる')}</span><Share key={own} cat={{ ...cat, motion: showing as MotionId }} name={name} link={`${SITE}?cat=${own}`} t={t} /></div>
+        <div className="row"><span>{t('Post it', '見せる')}</span><Share key={own} code={own} cat={{ ...cat, motion: showing as MotionId }} name={name} lines={lines} link={`${SITE}?cat=${own}`} t={t} /></div>
         <div className="row"><span><label htmlFor="speed">{t('Speed', 'はやさ')}</label></span><input id="speed" type="range" min="0.25" max="2" step="0.25" value={s.speed} onChange={(e) => patch({ speed: Number(e.target.value) })} /></div>
       </div></div>
       <section className="wrap"><h2>{t('Compare coats', '柄を見くらべる')}</h2><div className="grid">{coats.map((c) => (

@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { clipFrames, encodeGif, encodeMp4, type ClipCat } from './clip.ts';
+import { clipFrames, drawCaption, encodeGif, encodeMp4, type ClipCat } from './clip.ts';
 
 type Clip = { file: File; url: string; title: string };
 /** Makes a file of the cat, shows it, then hands it over. No site lets a web page attach a file to a post, so that step is the user's. */
-export function Share({ cat, name, link, t }: { cat: ClipCat; name: string; link: string; t(en: string, ja: string): string }) {
+export function Share({ cat, code, name, lines, link, t }: { cat: ClipCat; code: string; name: string; /** the name again, split for the picture */ lines: readonly string[]; link: string; t(en: string, ja: string): string }) {
   const [clip, setClip] = useState<Clip>(), [state, setState] = useState<'idle' | 'busy' | 'no-video' | 'failed'>('idle');
+  const [titled, setTitled] = useState(true);
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip.url); }, [clip]);
-  const make = async (kind: 'gif' | 'mp4') => {
+  const make = async (kind: 'gif' | 'mp4', withTitle = titled) => {
     setState('busy');
     await new Promise((r) => setTimeout(r, 30)); // let "Making it" show first
     try {
-      const frames = clipFrames(cat), side = frames[0]!.width;
-      const file = kind === 'gif' ? new File([encodeGif(frames, Math.max(1, Math.round(540 / side)))], 'nyanpix.gif', { type: 'image/gif' }) : new File([await encodeMp4(frames)], 'nyanpix.mp4', { type: 'video/mp4' });
+      const frames = clipFrames(cat), side = frames[0]!.width, over = withTitle ? await drawCaption(lines) : undefined;
+      const file = kind === 'gif' ? new File([encodeGif(frames, Math.max(1, Math.round(540 / side)), over?.getContext('2d')!.getImageData(0, 0, over.width, over.height))], `nyanpix-${code}.gif`, { type: 'image/gif' }) : new File([await encodeMp4(frames, over)], `nyanpix-${code}.mp4`, { type: 'video/mp4' });
       setClip({ file, url: URL.createObjectURL(file), title: name });
       setState('idle');
     } catch (e) { console.warn(e); setState(kind === 'mp4' ? 'no-video' : 'failed'); }
@@ -24,7 +25,8 @@ export function Share({ cat, name, link, t }: { cat: ClipCat; name: string; link
   return <div className="share">
     <div className="chips">
       <button disabled={state === 'busy'} onClick={() => make('gif')}>{t('Make a GIF (X)', 'GIF をつくる（X 向き）')}</button>
-      <button disabled={state === 'busy'} onClick={() => make('mp4')}>{t('Make a video (Instagram)', '動画をつくる（Instagram 向き）')}</button></div>
+      <button disabled={state === 'busy'} onClick={() => make('mp4')}>{t('Make a video (Instagram)', '動画をつくる（Instagram 向き）')}</button>
+      <button disabled={state === 'busy'} aria-pressed={titled} onClick={() => { setTitled(!titled); if (clip) void make(video ? 'mp4' : 'gif', !titled); }}>{t('Title on the picture', '文字を入れる')}</button></div>
     <p className="hint" aria-live="polite">{state === 'busy' ? t('Making it…', 'つくっています…')
       : state === 'no-video' ? t('This browser cannot make the video. Try the GIF, or another browser', 'このブラウザでは動画をつくれませんでした。GIF にするか、別のブラウザで試してください')
       : state === 'failed' ? t('That did not work. Please try again', 'うまくいきませんでした。もう一度試してください')
