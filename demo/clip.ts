@@ -24,21 +24,51 @@ export function clipFrames(cat: ClipCat): Frame[] {
 
 /** Text dots across a clip; the same for every cat size, so a small cat keeps a readable title. */
 const TEXT = 270;
+/** Three lines fit between the top edge and the cat's own frame, 15 full-width letters each. */
+const MARGIN = 10, LINES = 3;
+export const LONGEST_TITLE = 45;
+const letters = (text: string) => Array.from(new Intl.Segmenter().segment(text), (s) => s.segment);
+
+/** Breaks at spaces where it can, inside a word where it must. */
+export function wrapTitle(text: string, room: number, wide: (text: string) => number): string[] {
+  const wrap = (atSpaces: boolean) => {
+    const lines: string[] = [];
+    let line = '';
+    for (const c of letters(text)) {
+      if (wide(line + c) <= room) { line += c; continue; }
+      const space = atSpaces && c !== ' ' ? line.lastIndexOf(' ') : -1;
+      lines.push((space > 0 ? line.slice(0, space) : line).trim());
+      line = (space > 0 ? line.slice(space + 1) : '') + (c === ' ' ? '' : c);
+    }
+    return [...lines, line.trim()].filter(Boolean);
+  };
+  const neat = wrap(true);
+  return (neat.length > LINES ? wrap(false) : neat).slice(0, LINES);
+}
+
 /** Title on the wall and the tag on the floor, as hard-edged dots. The cat's own frame never reaches either. */
-export async function drawCaption(lines: readonly string[]): Promise<HTMLCanvasElement> {
+export async function drawCaption(title: string | readonly string[]): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true })!, tag = '#nyanpix';
   canvas.width = canvas.height = TEXT;
-  const font = '16px DotGothic16';
-  await document.fonts.load(font, lines.join('') + tag).catch(() => []); // without it the fallback font still reads
+  const font = '16px DotGothic16', INK = [51, 26, 44], WHITE = [255, 255, 255];
+  await document.fonts.load(font, [title].flat().join('') + tag).catch(() => []); // without it the fallback font still reads
   ctx.font = `${font}, monospace`; ctx.textBaseline = 'top';
-  const wide = (text: string) => Math.ceil(ctx.measureText(text).width);
+  const wide = (text: string) => Math.floor(ctx.measureText(text).width);
   // one letter at a time; the font sets some strokes on half dots, and the quarter keeps those from filling two
-  const write = (text: string, x: number, y: number) => { for (const c of text) { ctx.fillText(c, Math.round(x) + 0.25, y); x += ctx.measureText(c).width; } };
-  const left = Math.max(0, Math.min(10, ...lines.map((line) => Math.floor((TEXT - wide(line)) / 2)))); // the longest names need the margin
-  lines.forEach((line, i) => write(line, left, 10 + i * 20));
-  write(tag, TEXT - 10 - wide(tag), TEXT - 23);
+  const write = (text: string, x: number, y: number) => { for (const c of letters(text)) { ctx.fillText(c, Math.round(x) + 0.25, y); x += ctx.measureText(c).width; } };
+  const lines = typeof title === 'string' ? wrapTitle(title, TEXT - MARGIN * 2, wide) : title;
+  const left = Math.max(0, Math.min(MARGIN, ...lines.map((line) => Math.floor((TEXT - wide(line)) / 2)))); // the longest names need the margin
+  ctx.fillStyle = `rgb(${INK})`;
+  lines.forEach((line, i) => write(line, left, MARGIN + i * 20));
+  ctx.fillStyle = `rgb(${WHITE})`;
+  write(tag, TEXT - MARGIN - wide(tag), TEXT - 23);
   const image = ctx.getImageData(0, 0, TEXT, TEXT), d = image.data;
-  for (let i = 0; i < d.length; i += 4) d.set(d[i + 3]! < 128 ? [0, 0, 0, 0] : i < d.length / 2 ? [51, 26, 44, 255] : [255, 255, 255, 255], i);
+  for (let i = 0; i < d.length; i += 4) {
+    const ink = i < d.length / 2 ? INK : WHITE;
+    if (d[i + 3]! < 128) d.fill(0, i, i + 4);
+    // only emoji have colours of their own: few enough of them to leave the cat its share of the GIF's 256
+    else d.set([...(ink.every((v, c) => Math.abs(v - d[i + c]!) < 12) ? ink : ink.map((_, c) => (d[i + c]! & 0xc0) + 0x20)), 255], i);
+  }
   ctx.putImageData(image, 0, 0);
   return canvas;
 }

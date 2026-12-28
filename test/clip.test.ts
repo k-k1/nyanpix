@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clipFrames, encodeGif } from '../demo/clip.ts';
+import { clipFrames, encodeGif, LONGEST_TITLE, wrapTitle } from '../demo/clip.ts';
 
 /** Reads back what encodeGif writes: one global table, full frames. */
 function decode(g: Uint8Array) {
@@ -30,6 +30,16 @@ function decode(g: Uint8Array) {
     frames.push(pixels.flatMap((p) => [...g.subarray(13 + p * 3, 16 + p * 3)]));
   }
 }
+
+test('a title of the longest length keeps every letter within three lines', () => {
+  const wide = (s: string) => [...s].reduce((n, c) => n + (c < '\x7f' ? 8 : 16), 0);
+  for (const text of ['あ'.repeat(LONGEST_TITLE), 'a'.repeat(LONGEST_TITLE), `${'あ'.repeat(14)} ${'い'.repeat(15)} ${'う'.repeat(14)}`, 'My cat Momo washes her face every morning ok']) {
+    const lines = wrapTitle(text, 250, wide);
+    assert.ok(lines.length <= 3 && lines.every((l) => wide(l) <= 250), lines.join('|'));
+    assert.equal(lines.join('').replaceAll(' ', ''), text.replaceAll(' ', ''));
+  }
+  assert.deepEqual(wrapTitle('My cat Momo washes her face every morning', 250, wide), ['My cat Momo washes her face', 'every morning']);
+});
 
 test('text laid over the GIF covers the cat only where it has dots', () => {
   const frames = clipFrames({ coat: 'black', motion: 'run' }), side = frames[0]!.width, over = { width: 2, height: 2, data: new Uint8ClampedArray(16) };

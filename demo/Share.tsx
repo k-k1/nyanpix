@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react';
-import { clipFrames, drawCaption, encodeGif, encodeMp4, type ClipCat } from './clip.ts';
+import { useEffect, useState, type FormEvent } from 'react';
+import { clipFrames, drawCaption, encodeGif, encodeMp4, LONGEST_TITLE, type ClipCat } from './clip.ts';
 
-type Clip = { file: File; url: string; title: string };
+type Clip = { file: File; url: string; title: string; words: string };
+/** `text` replaces the cat's name; empty keeps it */
+export type Caption = { on: boolean; text: string };
 /** Makes a file of the cat, shows it, then hands it over. No site lets a web page attach a file to a post, so that step is the user's. */
-export function Share({ cat, code, name, lines, link, t }: { cat: ClipCat; code: string; name: string; /** the name again, split for the picture */ lines: readonly string[]; link: string; t(en: string, ja: string): string }) {
+export function Share({ cat, code, name, lines, caption, onCaption, link, t }: { cat: ClipCat; code: string; name: string; /** the name again, split for the picture */ lines: readonly string[]; caption: Caption; onCaption(next: Caption): void; link: string; t(en: string, ja: string): string }) {
   const [clip, setClip] = useState<Clip>(), [state, setState] = useState<'idle' | 'busy' | 'no-video' | 'failed'>('idle');
-  const [titled, setTitled] = useState(true);
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip.url); }, [clip]);
-  const make = async (kind: 'gif' | 'mp4', withTitle = titled) => {
+  const make = async (kind: 'gif' | 'mp4', { on, text }: Caption = caption) => {
     setState('busy');
     await new Promise((r) => setTimeout(r, 30)); // let "Making it" show first
     try {
-      const frames = clipFrames(cat), side = frames[0]!.width, over = withTitle ? await drawCaption(lines) : undefined;
+      const frames = clipFrames(cat), side = frames[0]!.width, own = text.trim(), over = on ? await drawCaption(own || lines) : undefined;
       const file = kind === 'gif' ? new File([encodeGif(frames, Math.max(1, Math.round(540 / side)), over?.getContext('2d')!.getImageData(0, 0, over.width, over.height))], `nyanpix-${code}.gif`, { type: 'image/gif' }) : new File([await encodeMp4(frames, over)], `nyanpix-${code}.mp4`, { type: 'video/mp4' });
-      setClip({ file, url: URL.createObjectURL(file), title: name });
+      setClip({ file, url: URL.createObjectURL(file), title: (on && own) || name, words: own });
       setState('idle');
     } catch (e) { console.warn(e); setState(kind === 'mp4' ? 'no-video' : 'failed'); }
   };
@@ -26,7 +27,10 @@ export function Share({ cat, code, name, lines, link, t }: { cat: ClipCat; code:
     <div className="chips">
       <button disabled={state === 'busy'} onClick={() => make('gif')}>{t('Make a GIF (X)', 'GIF をつくる（X 向き）')}</button>
       <button disabled={state === 'busy'} onClick={() => make('mp4')}>{t('Make a video (Instagram)', '動画をつくる（Instagram 向き）')}</button>
-      <button disabled={state === 'busy'} aria-pressed={titled} onClick={() => { setTitled(!titled); if (clip) void make(video ? 'mp4' : 'gif', !titled); }}>{t('Title on the picture', '文字を入れる')}</button></div>
+      <button disabled={state === 'busy'} aria-pressed={caption.on} onClick={() => { const next = { ...caption, on: !caption.on }; onCaption(next); if (clip) void make(video ? 'mp4' : 'gif', next); }}>{t('Title on the picture', '文字を入れる')}</button></div>
+    {caption.on && <form className="chips" onSubmit={(e: FormEvent) => { e.preventDefault(); if (state !== 'busy') void make(video ? 'mp4' : 'gif'); }}>
+      <input id="title" aria-label={t('Words on the picture', '絵に入れる文字')} placeholder={name} maxLength={LONGEST_TITLE} value={caption.text} onChange={(e) => onCaption({ ...caption, text: e.target.value })} autoComplete="off" />
+      {clip && clip.words !== caption.text.trim() && <button disabled={state === 'busy'}>{t('Use these words', 'この文字でつくり直す')}</button>}</form>}
     <p className="hint" aria-live="polite">{state === 'busy' ? t('Making it…', 'つくっています…')
       : state === 'no-video' ? t('This browser cannot make the video. Try the GIF, or another browser', 'このブラウザでは動画をつくれませんでした。GIF にするか、別のブラウザで試してください')
       : state === 'failed' ? t('That did not work. Please try again', 'うまくいきませんでした。もう一度試してください')
